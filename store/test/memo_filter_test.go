@@ -424,6 +424,39 @@ func TestMemoFilterSpaceNegation(t *testing.T) {
 	require.ElementsMatch(t, []string{inOther.UID, unassigned.UID}, uids(tc.ListWithFilter(`!(space in ["spaces/team"])`)))
 }
 
+func TestMemoFilterFolderSubtree(t *testing.T) {
+	t.Parallel()
+	tc := NewMemoFilterTestContext(t)
+	defer tc.Close()
+
+	a := createFolderForTest(tc.Ctx, t, tc.Store, "folder-a", tc.User.ID, nil, nil, "A")
+	b := createFolderForTest(tc.Ctx, t, tc.Store, "folder-b", tc.User.ID, nil, &a.ID, "B")
+	c := createFolderForTest(tc.Ctx, t, tc.Store, "folder-c", tc.User.ID, nil, nil, "C")
+	inA := tc.CreateMemo(NewMemoBuilder("memo-in-a", tc.User.ID).Content("In A"))
+	inB := tc.CreateMemo(NewMemoBuilder("memo-in-b", tc.User.ID).Content("In B"))
+	inC := tc.CreateMemo(NewMemoBuilder("memo-in-c", tc.User.ID).Content("In C"))
+	unfiled := tc.CreateMemo(NewMemoBuilder("memo-unfiled", tc.User.ID).Content("No folder"))
+	setMemoFolderForTest(tc.Ctx, t, tc.Store, inA.ID, a.ID)
+	setMemoFolderForTest(tc.Ctx, t, tc.Store, inB.ID, b.ID)
+	setMemoFolderForTest(tc.Ctx, t, tc.Store, inC.ID, c.ID)
+
+	// Test: a folder selects its own memos and every descendant's.
+	require.ElementsMatch(t, []string{inA.UID, inB.UID}, uids(tc.ListWithFilter(`folder == "folders/folder-a"`)))
+	require.Equal(t, []string{inB.UID}, uids(tc.ListWithFilter(`folder == "folders/folder-b"`)))
+
+	// Test: folder == null selects memos outside any folder.
+	require.Equal(t, []string{unfiled.UID}, uids(tc.ListWithFilter(`folder == null`)))
+
+	// Test: a negated match keeps memos outside any folder.
+	require.ElementsMatch(t, []string{inC.UID, unfiled.UID}, uids(tc.ListWithFilter(`!(folder == "folders/folder-a")`)))
+
+	// Test: an unknown folder matches nothing rather than failing.
+	require.Empty(t, tc.ListWithFilter(`folder == "folders/missing"`))
+
+	// Test: the term combines with other fields.
+	require.Equal(t, []string{inB.UID}, uids(tc.ListWithFilter(`folder == "folders/folder-a" && content.contains("B")`)))
+}
+
 func TestMemoFilterName(t *testing.T) {
 	t.Parallel()
 	tc := NewMemoFilterTestContext(t)

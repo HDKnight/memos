@@ -80,6 +80,10 @@ type Field struct {
 	// a memo outside any Space or a top-level memo's parent. Comparisons with a
 	// value render NULL-safe, so that negating them keeps those rows.
 	Nullable bool
+	// MatchExpressions, when set, replaces `column = value` for a scalar
+	// compared with a value: a format string taking the qualified column (%[1]s)
+	// and the value placeholder (%[2]s) that renders the whole predicate.
+	MatchExpressions map[DialectName]string
 }
 
 // Schema collects CEL environment options and field metadata.
@@ -246,6 +250,24 @@ func NewSchema() Schema {
 			},
 			Nullable: true,
 		},
+		// A folder selects its own memos and every descendant's. Folder paths
+		// are materialized as ancestor ids ("/3/17/42/"), so a descendant's path
+		// starts with its ancestor's. NULL for a memo outside any folder.
+		"folder": {
+			Name:   "folder",
+			Kind:   FieldKindScalar,
+			Type:   FieldTypeString,
+			Column: Column{Table: "memo", Name: "folder_id"},
+			MatchExpressions: map[DialectName]string{
+				DialectSQLite:   "%[1]s IN (SELECT folder_descendant.id FROM folder AS folder_descendant JOIN folder AS folder_ancestor ON folder_descendant.path LIKE (folder_ancestor.path || '%%') WHERE ('folders/' || folder_ancestor.uid) = %[2]s)",
+				DialectMySQL:    "%[1]s IN (SELECT folder_descendant.id FROM `folder` AS folder_descendant JOIN `folder` AS folder_ancestor ON folder_descendant.path LIKE CONCAT(folder_ancestor.path, '%%') WHERE CONCAT('folders/', folder_ancestor.uid) = %[2]s)",
+				DialectPostgres: "%[1]s IN (SELECT folder_descendant.id FROM folder AS folder_descendant JOIN folder AS folder_ancestor ON folder_descendant.path LIKE (folder_ancestor.path || '%%') WHERE ('folders/' || folder_ancestor.uid) = %[2]s)",
+			},
+			AllowedComparisonOps: map[ComparisonOperator]bool{
+				CompareEq: true,
+			},
+			Nullable: true,
+		},
 		"tags": {
 			Name:     "tags",
 			Kind:     FieldKindJSONList,
@@ -370,6 +392,8 @@ func NewSchema() Schema {
 		cel.Variable("space", cel.DynType),
 		// Dyn for the same reason: `parent == null` selects top-level memos.
 		cel.Variable("parent", cel.DynType),
+		// Dyn for the same reason: `folder == null` selects memos outside any folder.
+		cel.Variable("folder", cel.DynType),
 		cel.Variable("has_task_list", cel.BoolType),
 		cel.Variable("has_link", cel.BoolType),
 		cel.Variable("has_code", cel.BoolType),

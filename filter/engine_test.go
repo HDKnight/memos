@@ -156,6 +156,55 @@ func TestRenderParentFilters(t *testing.T) {
 	require.ErrorContains(t, err, `operator != not allowed for field "parent"`, "NULL != value would silently drop top-level memos")
 }
 
+func TestRenderFolderFilters(t *testing.T) {
+	t.Parallel()
+
+	engine, err := NewEngine(NewSchema())
+	require.NoError(t, err)
+	unfiled := map[DialectName]string{
+		DialectSQLite:   "`memo`.`folder_id` IS NULL",
+		DialectMySQL:    "`memo`.`folder_id` IS NULL",
+		DialectPostgres: "memo.folder_id IS NULL",
+	}
+	for _, dialect := range []DialectName{DialectSQLite, DialectMySQL, DialectPostgres} {
+		subtree, err := engine.CompileToStatement(context.Background(), `folder == "folders/abc"`, RenderOptions{Dialect: dialect})
+		require.NoError(t, err, dialect)
+		require.Contains(t, subtree.SQL, "IN (SELECT folder_descendant.id FROM", dialect)
+		require.Contains(t, subtree.SQL, "folders/", dialect)
+		require.Equal(t, []any{"folders/abc"}, subtree.Args, dialect)
+		require.True(t, strings.HasPrefix(subtree.SQL, "COALESCE("), "NOT of a NULL comparison would drop unfiled memos")
+
+		negated, err := engine.CompileToStatement(context.Background(), `!(folder == "folders/abc")`, RenderOptions{Dialect: dialect})
+		require.NoError(t, err, dialect)
+		require.True(t, strings.HasPrefix(negated.SQL, "NOT (COALESCE("), dialect)
+
+		none, err := engine.CompileToStatement(context.Background(), `folder == null`, RenderOptions{Dialect: dialect})
+		require.NoError(t, err, dialect)
+		require.Equal(t, unfiled[dialect], none.SQL, dialect)
+		require.Empty(t, none.Args, dialect)
+
+		several, err := engine.CompileToStatement(context.Background(), `folder in ["folders/a", "folders/b"]`, RenderOptions{Dialect: dialect})
+		require.NoError(t, err, dialect)
+		require.Equal(t, 2, strings.Count(several.SQL, "IN (SELECT folder_descendant.id FROM"), dialect)
+		require.Equal(t, []any{"folders/a", "folders/b"}, several.Args, dialect)
+	}
+
+	postgres, err := engine.CompileToStatement(context.Background(), `folder == "folders/abc"`, RenderOptions{Dialect: DialectPostgres, PlaceholderOffset: 2})
+	require.NoError(t, err)
+	require.Contains(t, postgres.SQL, "= $3)")
+	require.NotContains(t, postgres.SQL, "CONCAT")
+
+	mysql, err := engine.CompileToStatement(context.Background(), `folder == "folders/abc"`, RenderOptions{Dialect: DialectMySQL})
+	require.NoError(t, err)
+	require.Contains(t, mysql.SQL, "LIKE CONCAT(")
+
+	_, err = engine.Compile(context.Background(), `folder != "folders/abc"`)
+	require.ErrorContains(t, err, `operator != not allowed for field "folder"`, "NULL != value would silently drop unfiled memos")
+
+	_, err = engine.CompileToStatement(context.Background(), `size(folder) > 0`, RenderOptions{Dialect: DialectSQLite})
+	require.Error(t, err)
+}
+
 func TestRenderAttachmentCreatorFilter(t *testing.T) {
 	t.Parallel()
 
@@ -1010,6 +1059,75 @@ func TestExistsSQLiteBehavior(t *testing.T) {
 		{`has_image != true`, []int{1, 4, 7}},
 		{`has_attachments && !has_image`, []int{4}},
 		{`has_image && !has_attachments`, []int{2}},
+	}
+	for _, tc := range cases {
+		stmt, err := engine.CompileToStatement(context.Background(), tc.expr, RenderOptions{Dialect: DialectSQLite})
+		require.NoError(t, err, tc.expr)
+		require.Equal(t, tc.want, selectMemoIDs(t, db, stmt), tc.expr)
+	}
+}
+
+// TestFolderSubtreeSQLiteBehavior runs the folder subtree query against real
+// tables: a folder matches its own memos and every descendant's, a prefix of a
+// sibling's id does not count as an ancestor, and an unknown folder matches
+// nothing.
+func TestFolderSubtreeSQLiteBehavior(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	require.NoError(t, err)
+	db.SetMaxOpenConns(1)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+
+	_, err = db.Exec(`CREATE TABLE memo (id INTEGER PRIMARY KEY, folder_id INTEGER)`)
+	require.NoError(t, err)
+	_, err = db.Exec(`CREATE TABLE folder (id INTEGER PRIMARY KEY, uid TEXT NOT NULL, path TEXT NOT NULL)`)
+	require.NoError(t, err)
+
+	for _, folder := range []struct {
+		id   int
+		uid  string
+		path string
+	}{
+		{1, "a", "/1/"},
+		{2, "b", "/1/2/"},
+		{3, "c", "/1/2/3/"},
+		{11, "k", "/11/"}, // its path starts with "/1" but not "/1/"
+	} {
+		_, err = db.Exec(`INSERT INTO folder (id, uid, path) VALUES (?, ?, ?)`, folder.id, folder.uid, folder.path)
+		require.NoError(t, err)
+	}
+	for _, memo := range []struct {
+		id       int
+		folderID any
+	}{
+		{1, 1},
+		{2, 2},
+		{3, 3},
+		{4, 11},
+		{5, nil},
+	} {
+		_, err = db.Exec(`INSERT INTO memo (id, folder_id) VALUES (?, ?)`, memo.id, memo.folderID)
+		require.NoError(t, err)
+	}
+
+	engine, err := NewEngine(NewSchema())
+	require.NoError(t, err)
+
+	cases := []struct {
+		expr string
+		want []int
+	}{
+		{`folder == "folders/a"`, []int{1, 2, 3}},
+		{`folder == "folders/b"`, []int{2, 3}},
+		{`folder == "folders/c"`, []int{3}},
+		{`folder == "folders/k"`, []int{4}},
+		{`folder == "folders/missing"`, nil},
+		{`folder == "b"`, nil},
+		{`folder == null`, []int{5}},
+		{`folder != null`, []int{1, 2, 3, 4}},
+		{`!(folder == "folders/b")`, []int{1, 4, 5}},
+		{`!(folder == "folders/missing")`, []int{1, 2, 3, 4, 5}},
+		{`folder in ["folders/c", "folders/k"]`, []int{3, 4}},
+		{`!(folder in ["folders/c", "folders/k"])`, []int{1, 2, 5}},
 	}
 	for _, tc := range cases {
 		stmt, err := engine.CompileToStatement(context.Background(), tc.expr, RenderOptions{Dialect: DialectSQLite})

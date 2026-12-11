@@ -54,10 +54,18 @@ stmt, _ := engine.CompileToStatement(ctx, `has_task_list && visibility == "PUBLI
   `timestamp("2006-01-02T15:04:05Z")` / `timestamp(<epoch-seconds>)`. These fold
   to epoch seconds at compile time — `now` is frozen once per compile (injectable
   for tests via the engine clock) — so the backing columns stay unchanged.
-- **Nullable Fields** — `space` and `parent` are SQL NULL for memos outside a
-  Space and for top-level memos. Fields marked `Nullable` render `==` and `in`
-  against a value as `COALESCE(<comparison>, FALSE)`, so a NULL field compares
-  false as in CEL and `!(space == "spaces/x")` keeps those rows.
+- **Nullable Fields** — `space`, `parent`, and `folder` are SQL NULL for memos
+  outside a Space, for top-level memos, and for memos outside any folder. Fields
+  marked `Nullable` render `==` and `in` against a value as
+  `COALESCE(<comparison>, FALSE)`, so a NULL field compares false as in CEL and
+  `!(space == "spaces/x")` or `!(folder == "folders/x")` keeps those rows.
+- **Folder Subtree** — `folder == "folders/<uid>"` matches memos in that folder
+  or any of its descendants: the field's `MatchExpressions` render
+  `memo.folder_id IN (SELECT ...)` over `folder` paths, where a descendant's
+  materialized path (`/3/17/42/`) starts with its ancestor's. An unknown folder
+  matches nothing. `folder == null` selects memos outside any folder; `!=`
+  against a value is rejected, use `!(folder == ...)`. `folder in [...]` ORs the
+  subtrees.
 - **Tag Operations** — `tag in [...]`, `"tag" in tags`, and tag comprehension
   predicates evaluate individual JSON array elements. Equality and string
   matching are case-sensitive, without Unicode normalization; `%` and `_` in

@@ -341,7 +341,7 @@ func (r *renderer) renderFunctionComparison(fn *FunctionValue, op ComparisonOper
 	switch {
 	case field.Kind == FieldKindJSONList:
 		expr = jsonArrayLengthExpr(r.dialect, field)
-	case field.Kind == FieldKindScalar && field.Type == FieldTypeString:
+	case field.Kind == FieldKindScalar && field.Type == FieldTypeString && len(field.MatchExpressions) == 0:
 		expr = stringLengthExpr(r.dialect, field.columnExpr(r.dialect))
 	default:
 		return renderResult{}, errors.Errorf("size() does not support field %q", field.Name)
@@ -382,6 +382,17 @@ func (r *renderer) renderScalarComparison(field Field, op ComparisonOperator, ri
 		}
 	}
 
+	if _, ok := field.MatchExpressions[r.dialect]; ok {
+		if op != CompareEq {
+			return renderResult{}, errors.Errorf("operator %s not supported for field %q", op, field.Name)
+		}
+		value, ok := lit.(string)
+		if !ok {
+			return renderResult{}, errors.Errorf("field %q expects string value", field.Name)
+		}
+		return renderResult{sql: nullSafe(field, r.matchExpr(field, value))}, nil
+	}
+
 	placeholder := ""
 	switch field.Type {
 	case FieldTypeString:
@@ -403,6 +414,11 @@ func (r *renderer) renderScalarComparison(field Field, op ComparisonOperator, ri
 	return renderResult{
 		sql: nullSafe(field, fmt.Sprintf("%s %s %s", columnExpr, sqlOperator(op), placeholder)),
 	}, nil
+}
+
+// matchExpr renders the field's MatchExpressions predicate for one value.
+func (r *renderer) matchExpr(field Field, value string) string {
+	return fmt.Sprintf(field.MatchExpressions[r.dialect], field.columnExpr(r.dialect), r.addArg(value))
 }
 
 // nullSafe turns a comparison on a Nullable field into FALSE where the field
@@ -531,6 +547,24 @@ func (r *renderer) renderScalarInCondition(field Field, values []ValueExpr) (ren
 	}
 	if len(values) == 0 {
 		return renderResult{sql: "1 = 0"}, nil
+	}
+
+	if _, ok := field.MatchExpressions[r.dialect]; ok {
+		matches := make([]string, 0, len(values))
+		for _, v := range values {
+			lit, err := expectLiteral(v)
+			if err != nil {
+				return renderResult{}, err
+			}
+			str, ok := lit.(string)
+			if !ok {
+				return renderResult{}, errors.Errorf("field %q expects string values", field.Name)
+			}
+			matches = append(matches, r.matchExpr(field, str))
+		}
+		return renderResult{
+			sql: nullSafe(field, fmt.Sprintf("(%s)", strings.Join(matches, " OR "))),
+		}, nil
 	}
 
 	placeholders := make([]string, 0, len(values))
