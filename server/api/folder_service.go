@@ -166,7 +166,7 @@ func (s *APIService) CreateFolder(ctx context.Context, request *apipb.CreateFold
 			return nil, err
 		}
 		if !parent.CanParent(create.SpaceID, create.CreatorID) {
-			return nil, status.Error(codes.InvalidArgument, "parent folder must belong to the same space")
+			return nil, status.Error(codes.InvalidArgument, "parent folder must belong to the same space or owner")
 		}
 		create.ParentID = &parent.ID
 		parentUID = parent.UID
@@ -215,7 +215,7 @@ func (s *APIService) UpdateFolder(ctx context.Context, request *apipb.UpdateFold
 				return nil, err
 			}
 			if !parent.CanParent(folder.SpaceID, folder.CreatorID) {
-				return nil, status.Error(codes.InvalidArgument, "parent folder must belong to the same space")
+				return nil, status.Error(codes.InvalidArgument, "parent folder must belong to the same space or owner")
 			}
 			if folder.Contains(parent) {
 				return nil, status.Error(codes.InvalidArgument, "a folder cannot move into itself or its descendants")

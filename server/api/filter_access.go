@@ -12,6 +12,9 @@ import (
 	"github.com/usememos/memos/store"
 )
 
+// maxFilterFolderNames bounds the folder lookups one filter can trigger.
+const maxFilterFolderNames = 50
+
 func (s *APIService) validateMemoFilterForUser(ctx context.Context, filterText string, user *store.User) error {
 	engine, err := filterpkg.DefaultEngine()
 	if err != nil {
@@ -43,6 +46,9 @@ func (s *APIService) validateFilterSpaceAccess(ctx context.Context, filterText s
 	}
 	folderNames := map[string]struct{}{}
 	collectFolderFilterNames(program.ConditionTree(), folderNames)
+	if len(folderNames) > maxFilterFolderNames {
+		return status.Errorf(codes.InvalidArgument, "invalid filter: at most %d folders may be named", maxFilterFolderNames)
+	}
 	if len(spaceNames) == 0 && len(folderNames) == 0 {
 		return nil
 	}

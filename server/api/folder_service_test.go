@@ -306,4 +306,42 @@ func TestFolderMemoFilterRequiresFolderAccess(t *testing.T) {
 	requireFolderCode(t, listWith(member, in(spaceFolder.Name, personalFolder.Name)), codes.NotFound)
 	requireFolderCode(t, listWith(outsider, in(spaceFolder.Name)), codes.NotFound)
 	requireFolderCode(t, listWith(owner, equals("folders/missing")), codes.NotFound)
+
+	_, err := service.ListMemos(ctx, &apipb.ListMemosRequest{Filter: equals(spaceFolder.Name)})
+	requireFolderCode(t, err, codes.Unauthenticated)
+
+	names := make([]string, 0, maxFilterFolderNames+1)
+	for i := range maxFilterFolderNames + 1 {
+		names = append(names, fmt.Sprintf("folders/f%d", i))
+	}
+	requireFolderCode(t, listWith(owner, in(names[:maxFilterFolderNames]...)), codes.NotFound)
+	requireFolderCode(t, listWith(owner, in(names...)), codes.InvalidArgument)
+}
+
+func TestFolderServiceMoveRequiresVisibleParent(t *testing.T) {
+	ctx := context.Background()
+	service := newIntegrationService(t)
+	owner := createSpaceTestUser(ctx, t, service, "folder-move-owner", store.RoleUser)
+	other := createSpaceTestUser(ctx, t, service, "folder-move-other", store.RoleUser)
+	ownerCtx := userCtx(ctx, owner.ID)
+	spaceA := createFolderTestSpace(ctx, t, service, owner, "Move A")
+	spaceB := createFolderTestSpace(ctx, t, service, owner, "Move B")
+	foreignSpace := createFolderTestSpace(ctx, t, service, other, "Foreign")
+
+	inA := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "In A", Space: proto.String(spaceA.Name)})
+	inB := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "In B", Space: proto.String(spaceB.Name)})
+	othersPersonal := createTestFolder(ctx, t, service, other, &apipb.Folder{Title: "Theirs"})
+	inForeignSpace := createTestFolder(ctx, t, service, other, &apipb.Folder{Title: "Foreign", Space: proto.String(foreignSpace.Name)})
+	mine := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Mine"})
+
+	moveUnder := func(name, parent string) error {
+		_, err := service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{
+			Folder:     &apipb.Folder{Name: name, Parent: proto.String(parent)},
+			UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"parent"}},
+		})
+		return err
+	}
+	requireFolderCode(t, moveUnder(mine.Name, othersPersonal.Name), codes.NotFound)
+	requireFolderCode(t, moveUnder(inA.Name, inForeignSpace.Name), codes.NotFound)
+	requireFolderCode(t, moveUnder(inA.Name, inB.Name), codes.InvalidArgument)
 }
