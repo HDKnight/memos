@@ -1400,6 +1400,24 @@
       "title": "未关联的上传"
     }
   },
+  "folder": {
+    "folders": "文件夹",
+    "create": "新建文件夹",
+    "create-child": "新建子文件夹",
+    "rename": "重命名",
+    "move": "移动到…",
+    "move-to-root": "顶层",
+    "delete": "删除",
+    "delete-confirm": "删除文件夹“{{title}}”？",
+    "not-empty": "请先清空文件夹",
+    "title-placeholder": "文件夹名称",
+    "title-conflict": "此处已有同名文件夹",
+    "empty": "还没有文件夹",
+    "all-memos": "全部笔记",
+    "none": "不放入文件夹",
+    "move-memo": "移动到文件夹",
+    "loading": "正在加载文件夹"
+  },
   "space": {
     "icon": {
       "change": "更改空间图标",

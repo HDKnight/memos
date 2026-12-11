@@ -61,6 +61,10 @@ vi.mock("@/components/AppSidebar/TagsSection", () => ({
   },
 }));
 
+vi.mock("@/components/AppSidebar/FoldersSection", () => ({
+  default: () => <div>Folders</div>,
+}));
+
 vi.mock("@/contexts/AppSidebarContext", () => ({
   useAppSidebar: () => ({
     attachmentSection: "all",

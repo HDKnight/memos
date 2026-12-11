@@ -1447,6 +1447,24 @@
     "ai-limit-detail": "حاول مرة أخرى لاحقًا، أو ابحث بالكلمات.",
     "open-ai-settings": "فتح إعدادات الذكاء الاصطناعي"
   },
+  "folder": {
+    "folders": "Folders",
+    "create": "New folder",
+    "create-child": "New subfolder",
+    "rename": "Rename",
+    "move": "Move…",
+    "move-to-root": "Top level",
+    "delete": "Delete",
+    "delete-confirm": "Delete folder \"{{title}}\"?",
+    "not-empty": "Empty the folder first",
+    "title-placeholder": "Folder name",
+    "title-conflict": "A folder with this name already exists here",
+    "empty": "No folders yet",
+    "all-memos": "All memos",
+    "none": "No folder",
+    "move-memo": "Move to folder",
+    "loading": "Loading folders"
+  },
   "space": {
     "icon": {
       "change": "تغيير رمز المساحة",

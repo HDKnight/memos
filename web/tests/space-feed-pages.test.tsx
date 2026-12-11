@@ -28,6 +28,7 @@ vi.mock("@/components/PagedMemoList", () => ({
   },
   getMemoKey: (memo: { name: string }) => memo.name,
 }));
+vi.mock("@/components/FolderBreadcrumb", () => ({ default: () => null }));
 vi.mock("@/hooks", () => ({
   useMemoFilters: (options: Record<string, unknown>) => {
     state.filterOptions = options;

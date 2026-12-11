@@ -1372,6 +1372,24 @@
       "export-busy": "另一個匯出正在進行。請稍後再試。"
     }
   },
+  "folder": {
+    "folders": "資料夾",
+    "create": "新增資料夾",
+    "create-child": "新增子資料夾",
+    "rename": "重新命名",
+    "move": "移動到…",
+    "move-to-root": "頂層",
+    "delete": "刪除",
+    "delete-confirm": "刪除資料夾「{{title}}」？",
+    "not-empty": "請先清空資料夾",
+    "title-placeholder": "資料夾名稱",
+    "title-conflict": "此處已有同名資料夾",
+    "empty": "還沒有資料夾",
+    "all-memos": "全部筆記",
+    "none": "不放入資料夾",
+    "move-memo": "移動到資料夾",
+    "loading": "正在載入資料夾"
+  },
   "space": {
     "unavailable": "空間不存在或你沒有存取權限。",
     "back-to-memos": "返回 Memos",

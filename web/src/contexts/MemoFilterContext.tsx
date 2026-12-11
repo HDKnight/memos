@@ -10,6 +10,7 @@ export type FilterFactor =
   | "aboutSearch"
   | "displayTime"
   | "pinned"
+  | "folder"
   | "property.hasLink"
   | "property.hasTaskList"
   | "property.hasCode"

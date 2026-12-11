@@ -7,6 +7,7 @@ import {
   CheckCircleIcon,
   CodeIcon,
   EyeIcon,
+  FolderIcon,
   HashIcon,
   ImageIcon,
   LinkIcon,
@@ -73,6 +74,10 @@ const FILTER_CONFIGS: Record<FilterFactor, FilterConfig> = {
   },
   pinned: {
     icon: BookmarkIcon,
+    getLabel: (value) => value,
+  },
+  folder: {
+    icon: FolderIcon,
     getLabel: (value) => value,
   },
   "property.hasLink": {
@@ -195,14 +200,17 @@ const MemoFilters = ({ className }: { className?: string }) => {
       : null;
   })();
 
-  if (filters.length === 0 && !viewChip) {
+  // The open folder is shown by the list's folder breadcrumb, not as a chip.
+  const chipFilters = filters.filter((filter) => filter.factor !== "folder");
+
+  if (chipFilters.length === 0 && !viewChip) {
     return null;
   }
 
   return (
     <div className={cn("w-full flex flex-row justify-start items-center flex-wrap gap-2", className)}>
       {viewChip && <FilterChip customIcon={viewChip.customIcon} label={viewChip.label} onRemove={() => setMemoView(undefined)} />}
-      {filters.map((filter) => (
+      {chipFilters.map((filter) => (
         <FilterChip
           key={getMemoFilterKey(filter)}
           icon={FILTER_CONFIGS[filter.factor]?.icon}
