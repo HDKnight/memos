@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	apipb "github.com/usememos/memos/proto/gen/api"
@@ -71,7 +70,7 @@ func TestFolderServicePersonalFolders(t *testing.T) {
 	require.NotNil(t, root.CreateTime)
 	require.NotNil(t, root.UpdateTime)
 
-	child := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Memos", Parent: proto.String(root.Name)})
+	child := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Memos", Parent: new(root.Name)})
 	require.Equal(t, root.Name, child.GetParent())
 	require.Nil(t, child.Space)
 
@@ -91,7 +90,7 @@ func TestFolderServicePersonalFolders(t *testing.T) {
 	requireFolderCode(t, err, codes.NotFound)
 	_, err = service.DeleteFolder(userCtx(ctx, other.ID), &apipb.DeleteFolderRequest{Name: child.Name})
 	requireFolderCode(t, err, codes.NotFound)
-	_, err = service.CreateFolder(userCtx(ctx, other.ID), &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Intruder", Parent: proto.String(root.Name)}})
+	_, err = service.CreateFolder(userCtx(ctx, other.ID), &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Intruder", Parent: new(root.Name)}})
 	requireFolderCode(t, err, codes.NotFound)
 
 	renamed, err := service.UpdateFolder(userCtx(ctx, owner.ID), renameFolderRequest(root.Name, "Work"))
@@ -124,14 +123,14 @@ func TestFolderServiceSpaceFolders(t *testing.T) {
 	inviteAndAcceptSpaceTestUser(ctx, t, service, memberA, memberB, space, apipb.SpaceMember_USER)
 	inviteSpaceTestUser(ctx, t, service, memberA, invitee, space, apipb.SpaceMember_USER)
 
-	parent := createTestFolder(ctx, t, service, memberA, &apipb.Folder{Title: "Docs", Space: proto.String(space.Name)})
+	parent := createTestFolder(ctx, t, service, memberA, &apipb.Folder{Title: "Docs", Space: new(space.Name)})
 	require.Equal(t, space.Name, parent.GetSpace())
-	other := createTestFolder(ctx, t, service, memberA, &apipb.Folder{Title: "Archive", Space: proto.String(space.Name)})
+	other := createTestFolder(ctx, t, service, memberA, &apipb.Folder{Title: "Archive", Space: new(space.Name)})
 
 	for _, user := range []*store.User{outsider, invitee} {
 		_, err := service.ListFolders(userCtx(ctx, user.ID), &apipb.ListFoldersRequest{Space: space.Name})
 		requireFolderCode(t, err, codes.NotFound)
-		_, err = service.CreateFolder(userCtx(ctx, user.ID), &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Intruder", Space: proto.String(space.Name)}})
+		_, err = service.CreateFolder(userCtx(ctx, user.ID), &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Intruder", Space: new(space.Name)}})
 		requireFolderCode(t, err, codes.NotFound)
 		_, err = service.UpdateFolder(userCtx(ctx, user.ID), renameFolderRequest(parent.Name, "Stolen"))
 		requireFolderCode(t, err, codes.NotFound)
@@ -152,7 +151,7 @@ func TestFolderServiceSpaceFolders(t *testing.T) {
 	require.Equal(t, space.Name, renamed.GetSpace())
 
 	moved, err := service.UpdateFolder(userCtx(ctx, memberB.ID), &apipb.UpdateFolderRequest{
-		Folder:     &apipb.Folder{Name: other.Name, Parent: proto.String(parent.Name)},
+		Folder:     &apipb.Folder{Name: other.Name, Parent: new(parent.Name)},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"parent"}},
 	})
 	require.NoError(t, err)
@@ -179,21 +178,21 @@ func TestFolderServiceValidation(t *testing.T) {
 	spaceB := createFolderTestSpace(ctx, t, service, owner, "Space B")
 
 	root := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Root"})
-	child := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Child", Parent: proto.String(root.Name)})
-	grandchild := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Grandchild", Parent: proto.String(child.Name)})
-	inSpaceA := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "A", Space: proto.String(spaceA.Name)})
+	child := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Child", Parent: new(root.Name)})
+	grandchild := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Grandchild", Parent: new(child.Name)})
+	inSpaceA := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "A", Space: new(spaceA.Name)})
 
 	_, err := service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{})
 	requireFolderCode(t, err, codes.InvalidArgument)
 	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "  "}})
 	requireFolderCode(t, err, codes.InvalidArgument)
-	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Child", Parent: proto.String(root.Name)}})
+	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Child", Parent: new(root.Name)}})
 	requireFolderCode(t, err, codes.InvalidArgument)
-	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Cross", Space: proto.String(spaceB.Name), Parent: proto.String(inSpaceA.Name)}})
+	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Cross", Space: new(spaceB.Name), Parent: new(inSpaceA.Name)}})
 	requireFolderCode(t, err, codes.InvalidArgument)
-	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Mixed", Parent: proto.String(inSpaceA.Name)}})
+	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Mixed", Parent: new(inSpaceA.Name)}})
 	requireFolderCode(t, err, codes.InvalidArgument)
-	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Bad", Parent: proto.String("not-a-folder")}})
+	_, err = service.CreateFolder(ownerCtx, &apipb.CreateFolderRequest{Folder: &apipb.Folder{Title: "Bad", Parent: new("not-a-folder")}})
 	requireFolderCode(t, err, codes.InvalidArgument)
 
 	_, err = service.UpdateFolder(ownerCtx, renameFolderRequest(child.Name, " "))
@@ -203,26 +202,26 @@ func TestFolderServiceValidation(t *testing.T) {
 	_, err = service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{Folder: &apipb.Folder{Name: child.Name}, UpdateMask: &fieldmaskpb.FieldMask{}})
 	requireFolderCode(t, err, codes.InvalidArgument)
 	_, err = service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{
-		Folder:     &apipb.Folder{Name: child.Name, Space: proto.String(spaceA.Name)},
+		Folder:     &apipb.Folder{Name: child.Name, Space: new(spaceA.Name)},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"space"}},
 	})
 	requireFolderCode(t, err, codes.InvalidArgument)
 	_, err = service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"title"}}})
 	requireFolderCode(t, err, codes.InvalidArgument)
 
-	sibling := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Sibling", Parent: proto.String(root.Name)})
+	sibling := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Sibling", Parent: new(root.Name)})
 	_, err = service.UpdateFolder(ownerCtx, renameFolderRequest(sibling.Name, "Child"))
 	requireFolderCode(t, err, codes.InvalidArgument)
 
 	for _, target := range []string{root.Name, grandchild.Name} {
 		_, err = service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{
-			Folder:     &apipb.Folder{Name: root.Name, Parent: proto.String(target)},
+			Folder:     &apipb.Folder{Name: root.Name, Parent: new(target)},
 			UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"parent"}},
 		})
 		requireFolderCode(t, err, codes.InvalidArgument)
 	}
 	_, err = service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{
-		Folder:     &apipb.Folder{Name: child.Name, Parent: proto.String(inSpaceA.Name)},
+		Folder:     &apipb.Folder{Name: child.Name, Parent: new(inSpaceA.Name)},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"parent"}},
 	})
 	requireFolderCode(t, err, codes.InvalidArgument)
@@ -274,7 +273,7 @@ func TestFolderMemoFilterRequiresFolderAccess(t *testing.T) {
 	space := createFolderTestSpace(ctx, t, service, owner, "Filter space")
 	inviteAndAcceptSpaceTestUser(ctx, t, service, owner, member, space, apipb.SpaceMember_USER)
 
-	spaceFolder := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Shared", Space: proto.String(space.Name)})
+	spaceFolder := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Shared", Space: new(space.Name)})
 	personalFolder := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Mine"})
 
 	listWith := func(user *store.User, filter string) error {
@@ -328,15 +327,15 @@ func TestFolderServiceMoveRequiresVisibleParent(t *testing.T) {
 	spaceB := createFolderTestSpace(ctx, t, service, owner, "Move B")
 	foreignSpace := createFolderTestSpace(ctx, t, service, other, "Foreign")
 
-	inA := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "In A", Space: proto.String(spaceA.Name)})
-	inB := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "In B", Space: proto.String(spaceB.Name)})
+	inA := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "In A", Space: new(spaceA.Name)})
+	inB := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "In B", Space: new(spaceB.Name)})
 	othersPersonal := createTestFolder(ctx, t, service, other, &apipb.Folder{Title: "Theirs"})
-	inForeignSpace := createTestFolder(ctx, t, service, other, &apipb.Folder{Title: "Foreign", Space: proto.String(foreignSpace.Name)})
+	inForeignSpace := createTestFolder(ctx, t, service, other, &apipb.Folder{Title: "Foreign", Space: new(foreignSpace.Name)})
 	mine := createTestFolder(ctx, t, service, owner, &apipb.Folder{Title: "Mine"})
 
 	moveUnder := func(name, parent string) error {
 		_, err := service.UpdateFolder(ownerCtx, &apipb.UpdateFolderRequest{
-			Folder:     &apipb.Folder{Name: name, Parent: proto.String(parent)},
+			Folder:     &apipb.Folder{Name: name, Parent: new(parent)},
 			UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"parent"}},
 		})
 		return err
