@@ -161,3 +161,13 @@ export interface AudienceMenuProps {
   onSpaceChange?: (space?: string) => void;
   disabled?: boolean;
 }
+
+/** How the composer shows the draft: the two editing modes, source beside a rendered preview, or the preview alone. */
+export type EditorViewMode = "rich" | "source" | "split" | "preview";
+
+export interface EditorViewModeControl {
+  mode: EditorViewMode;
+  /** The composer is wide enough to put source and preview side by side. */
+  canSplit: boolean;
+  onChange: (mode: EditorViewMode) => void;
+}

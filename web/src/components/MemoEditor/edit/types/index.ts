@@ -7,6 +7,8 @@ export type {
   EditorMetadataProps,
   EditorSourceModeToggle,
   EditorToolbarProps,
+  EditorViewMode,
+  EditorViewModeControl,
   EditorViewToggles,
   EditSessionProps,
   FocusModeExitButtonProps,
