@@ -138,6 +138,28 @@ func (s *APIService) resolveSpaceForMemoPlacement(ctx context.Context, name stri
 	return s.resolveWritableSpaceByName(ctx, name, user.ID)
 }
 
+// resolveFolderForMemoPlacement resolves the Folder a memo is being placed in.
+// An instance administrator may name any existing Folder; every other caller
+// must be able to see it. Whether the Folder matches the memo's Space or
+// creator is decided by the store.
+func (s *APIService) resolveFolderForMemoPlacement(ctx context.Context, name string, user *store.User) (*store.Folder, error) {
+	if !access.IsInstanceAdmin(user) {
+		return s.resolveFolderForUser(ctx, name, user)
+	}
+	uid, err := ExtractFolderUIDFromName(name)
+	if err != nil {
+		return nil, status.Errorf(codes.InvalidArgument, "invalid folder name: %v", err)
+	}
+	folder, err := s.Store.GetFolder(ctx, &store.FindFolder{UID: &uid})
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to get folder: %v", err)
+	}
+	if folder == nil {
+		return nil, status.Error(codes.NotFound, "folder not found")
+	}
+	return folder, nil
+}
+
 func (s *APIService) isActiveSpaceMember(ctx context.Context, spaceID, userID int32) (bool, error) {
 	user, err := s.Store.GetUser(ctx, &store.FindUser{ID: &userID})
 	if err != nil {
@@ -177,6 +199,8 @@ func mapMemoWriteError(err error, operation string) error {
 		return status.Error(codes.PermissionDenied, "permission denied")
 	case stderrors.Is(err, store.ErrMemoShareConflict):
 		return status.Error(codes.FailedPrecondition, "revoke active shares before using the SPACE audience")
+	case stderrors.Is(err, store.ErrMemoFolderInvalid):
+		return status.Error(codes.InvalidArgument, "folder must belong to the memo's space, or be the creator's personal folder")
 	default:
 		return status.Errorf(codes.Internal, "%s: %v", operation, err)
 	}

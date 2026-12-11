@@ -28,7 +28,11 @@ func (s *APIService) convertMemoFromStore(ctx context.Context, memo *store.Memo,
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to list memo creators")
 	}
-	memoMessage, err := s.convertMemoFromStoreWithCreators(ctx, memo, reactions, attachments, relations, creatorMap)
+	folderMap, err := s.listMemoFolders(ctx, []*store.Memo{memo})
+	if err != nil {
+		return nil, errors.Wrap(err, "failed to list memo folders")
+	}
+	memoMessage, err := s.convertMemoFromStoreWithCreators(ctx, memo, reactions, attachments, relations, creatorMap, folderMap)
 	if err != nil {
 		return nil, err
 	}
@@ -42,8 +46,9 @@ func (s *APIService) convertMemoFromStore(ctx context.Context, memo *store.Memo,
 
 // convertMemoFromStoreWithCreators converts a memo without its comment count;
 // a caller converting many memos sets it from one batchCountMemoComments call.
+// folderMap holds the memo's folder, loaded with listMemoFolders.
 
-func (s *APIService) convertMemoFromStoreWithCreators(ctx context.Context, memo *store.Memo, reactions []*store.Reaction, attachments []*store.Attachment, relations []*apipb.MemoRelation, creatorMap map[int32]*store.User) (*apipb.Memo, error) {
+func (s *APIService) convertMemoFromStoreWithCreators(ctx context.Context, memo *store.Memo, reactions []*store.Reaction, attachments []*store.Attachment, relations []*apipb.MemoRelation, creatorMap map[int32]*store.User, folderMap map[int32]*store.Folder) (*apipb.Memo, error) {
 	name := buildMemoName(memo.UID)
 	creator := creatorMap[memo.CreatorID]
 	if creator == nil {
@@ -71,6 +76,9 @@ func (s *APIService) convertMemoFromStoreWithCreators(ctx context.Context, memo 
 	}
 	if err := s.projectMemoCollaborationContext(ctx, memo, memoMessage, readContext); err != nil {
 		return nil, errors.Wrap(err, "failed to project memo collaboration context")
+	}
+	if err := s.projectMemoFolder(ctx, memo, memoMessage, readContext, folderMap); err != nil {
+		return nil, errors.Wrap(err, "failed to project memo folder")
 	}
 	if memo.Payload != nil {
 		memoMessage.Tags = memo.Payload.Tags
@@ -146,6 +154,67 @@ func (s *APIService) projectMemoCollaborationContext(ctx context.Context, memo *
 	}
 	spaceName := buildSpaceName(space.UID)
 	message.Space = &spaceName
+	return nil
+}
+
+// listMemoFolders loads the folders that hold memos in one query, keyed by
+// folder ID.
+func (s *APIService) listMemoFolders(ctx context.Context, memos []*store.Memo) (map[int32]*store.Folder, error) {
+	folderIDs := make([]int32, 0, len(memos))
+	seen := make(map[int32]struct{}, len(memos))
+	for _, memo := range memos {
+		if memo.FolderID == nil {
+			continue
+		}
+		if _, ok := seen[*memo.FolderID]; ok {
+			continue
+		}
+		seen[*memo.FolderID] = struct{}{}
+		folderIDs = append(folderIDs, *memo.FolderID)
+	}
+	folderMap := make(map[int32]*store.Folder, len(folderIDs))
+	if len(folderIDs) == 0 {
+		return folderMap, nil
+	}
+	folders, err := s.Store.ListFolders(ctx, &store.FindFolder{IDList: folderIDs})
+	if err != nil {
+		return nil, err
+	}
+	for _, folder := range folders {
+		folderMap[folder.ID] = folder
+	}
+	return folderMap, nil
+}
+
+// projectMemoFolder names the memo's folder when its placement is valid and
+// the viewer can see the folder: an active member of the folder's space or an
+// instance administrator for a space folder, the creator for a personal one.
+func (s *APIService) projectMemoFolder(ctx context.Context, memo *store.Memo, message *apipb.Memo, readContext access.MemoReadContext, folderMap map[int32]*store.Folder) error {
+	if memo.FolderID == nil {
+		return nil
+	}
+	folder := folderMap[*memo.FolderID]
+	if folder == nil || store.ValidateMemoFolder(folder, memo.SpaceID, memo.CreatorID) != nil {
+		return nil
+	}
+	if folder.SpaceID != nil {
+		// A valid placement puts the folder in the memo's space, so the memo's
+		// read context already answers space membership.
+		viewer := readContext.Viewer
+		if viewer == nil || !readContext.SpaceValid || (!readContext.ViewerSpaceMember && !access.IsInstanceAdmin(viewer)) {
+			return nil
+		}
+	} else {
+		viewer, err := s.fetchCurrentUser(ctx)
+		if err != nil {
+			return err
+		}
+		if viewer == nil || viewer.ID != folder.CreatorID {
+			return nil
+		}
+	}
+	folderName := buildFolderName(folder.UID)
+	message.Folder = &folderName
 	return nil
 }
 

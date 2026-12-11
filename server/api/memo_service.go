@@ -54,6 +54,9 @@ func (s *APIService) CreateMemo(ctx context.Context, request *apipb.CreateMemoRe
 	if parentMemo != nil && memoUID == parentMemo.UID {
 		return nil, status.Error(codes.InvalidArgument, "a memo cannot comment on itself")
 	}
+	if parentMemo != nil && request.Memo.GetFolder() != "" {
+		return nil, status.Error(codes.InvalidArgument, "a comment cannot be placed in a folder")
+	}
 
 	prepared, err := s.prepareMemoCreate(ctx, user, request.Memo, memoUID)
 	if err != nil {
@@ -257,12 +260,16 @@ func (s *APIService) convertMemosFromStore(ctx context.Context, memos []*store.M
 	if err != nil {
 		return nil, status.Errorf(codes.Internal, "failed to list memo creators: %v", err)
 	}
+	folderMap, err := s.listMemoFolders(ctx, memos)
+	if err != nil {
+		return nil, status.Errorf(codes.Internal, "failed to list memo folders: %v", err)
+	}
 	for _, memo := range memos {
 		reactions := reactionMap[memo.ID]
 		attachments := attachmentMap[memo.ID]
 		relations := relationMap[memo.ID]
 
-		memoMessage, err := s.convertMemoFromStoreWithCreators(ctx, memo, reactions, attachments, relations, creatorMap)
+		memoMessage, err := s.convertMemoFromStoreWithCreators(ctx, memo, reactions, attachments, relations, creatorMap, folderMap)
 		if err != nil {
 			if stderrors.Is(err, errMemoCreatorNotFound) {
 				slog.Warn("Skipping memo with missing creator",
@@ -388,6 +395,20 @@ func (s *APIService) UpdateMemo(ctx context.Context, request *apipb.UpdateMemoRe
 			update.ClearSpace = false
 		}
 	}
+	if updatePaths["folder"] {
+		if request.Memo.GetFolder() == "" {
+			update.ClearFolder = true
+		} else {
+			if memo.ParentUID != nil {
+				return nil, status.Errorf(codes.InvalidArgument, "a comment cannot be placed in a folder")
+			}
+			folder, err := s.resolveFolderForMemoPlacement(ctx, request.Memo.GetFolder(), user)
+			if err != nil {
+				return nil, err
+			}
+			update.FolderID = &folder.ID
+		}
+	}
 
 	nextVisibility := memo.Visibility
 	if updatePaths["visibility"] {
@@ -425,7 +446,7 @@ func (s *APIService) UpdateMemo(ctx context.Context, request *apipb.UpdateMemoRe
 	for _, path := range request.UpdateMask.Paths {
 		// Collaboration fields were validated together above so placement and
 		// audience transitions cannot be observed independently.
-		if path == "visibility" || path == "space" {
+		if path == "visibility" || path == "space" || path == "folder" {
 			continue
 		}
 		if path == "content" {
