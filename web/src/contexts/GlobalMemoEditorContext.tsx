@@ -8,8 +8,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useOptionalMemoFilterContext } from "@/contexts/MemoFilterContext";
 import { useSpaceContext } from "@/contexts/SpaceContext";
 import useCurrentUser from "@/hooks/useCurrentUser";
+import { useCachedFolders } from "@/hooks/useFolderQueries";
 import useMediaQuery from "@/hooks/useMediaQuery";
 import { useMemoSuggestions } from "@/hooks/useMemoSuggestions";
+import { folderInList } from "@/lib/folder-tree";
 import { useTranslate } from "@/utils/i18n";
 
 interface GlobalMemoEditorContextValue {
@@ -45,6 +47,7 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
   const suggestions = useMemoSuggestions();
   const { selectedSpaceName, isSpaceReady } = useSpaceContext();
   const folderFilter = useOptionalMemoFilterContext()?.filters.find((filter) => filter.factor === "folder")?.value || undefined;
+  const cachedFolders = useCachedFolders();
   const { isUserSettingsInitialized } = useAuth();
   const desktop = useMediaQuery("md");
   const [initialHome] = useState(() => ({ location, user: currentUserName, space: selectedSpaceName }));
@@ -111,8 +114,9 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
 
     // The dialog opens at once; the editor fills it as soon as its code is here.
     preloadMemoEditing();
-    setOpened({ user: currentUserName, space: selectedSpaceName, folder: folderFilter });
-  }, [canOpen, selectedSpaceName, folderFilter, currentUserName, setMobileOpen, setQuickFindOpen]);
+    // Only a folder this place's list holds: the URL's may still belong to another place.
+    setOpened({ user: currentUserName, space: selectedSpaceName, folder: folderInList(cachedFolders(selectedSpaceName), folderFilter) });
+  }, [canOpen, selectedSpaceName, folderFilter, cachedFolders, currentUserName, setMobileOpen, setQuickFindOpen]);
 
   useEffect(() => {
     // RootLayout remains mounted when a public instance moves from Home to

@@ -9,6 +9,7 @@ import { showErrorToast, toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 import { useTranslate } from "@/utils/i18n";
+import { canFileMemoIn } from "@/utils/user";
 
 import { AudioRecorderPanel, EditorContent, EditorMetadata, FocusModeExitButton, FocusModeOverlay, TimestampPopover } from "./components";
 import { EditorSuggestions } from "./components/EditorSuggestions";
@@ -31,7 +32,7 @@ import {
 import { useEditorViewMode } from "./hooks/useEditorViewMode";
 import { useElementWidthAtLeast } from "./hooks/useElementWidthAtLeast";
 import { useTagSuggestions } from "./hooks/useTagSuggestions";
-import { canChooseSpaceFor, defaultFolderFor } from "./initialState";
+import { canChooseSpaceFor, followListFolder } from "./initialState";
 import { cacheService, errorService, transcriptionService } from "./services";
 import { useEditorContext, useEditorSelector } from "./state";
 import { EditorToolbar } from "./Toolbar";
@@ -116,8 +117,8 @@ export const EditSession: React.FC<EditSessionProps> = ({
 
   const { isInitialized } = useMemoInit({ editorRef, draftKey, autoFocus, mode: editorMode });
   const isComment = Boolean(parentMemoName || memo?.parent);
-  // Folders outside a Space are their creator's own, so only the author files a memo; a comment lives under its parent.
-  const canChooseFolder = !isComment && (!memo || memo.creator === currentUser?.name);
+  // A comment lives under its parent; an edit is filed by its author, or by an admin among a Space's folders.
+  const canChooseFolder = !isComment && (!memo || canFileMemoIn(memo, editorSpace, currentUser));
   const contextualSuggestions = memo || parentMemoName ? [] : suggestions;
   const canSuggestTags = Boolean(currentUser && !isComment && isInitialized && profile.aiFeatures?.tagSuggestions);
   const requestTags = useTagSuggestions();
@@ -196,16 +197,16 @@ export const EditSession: React.FC<EditSessionProps> = ({
     );
   }, [defaultCreateTime, memo, isInitialized, actions, dispatch]);
 
-  // A new memo follows the folder the list shows, as it follows the calendar's day. A folder
-  // the user chose in the ＋ menu stays; one the previous list put there is replaced.
+  // A new memo follows the folder the list shows (see followListFolder), which also fills it in
+  // once the place's folder list arrives.
   const followedFolderRef = useRef(defaultFolder);
   useEffect(() => {
     if (memo || parentMemoName || followedFolderRef.current === defaultFolder) return;
     const previous = followedFolderRef.current;
     followedFolderRef.current = defaultFolder;
     const { folder: current, space: draftSpace } = getState().metadata;
-    if (current !== undefined && current !== previous) return;
-    dispatch(actions.setMetadata({ folder: defaultFolderFor({ defaultFolder, defaultSpace, draftSpace }) }));
+    const followed = followListFolder({ previous, next: defaultFolder, current, defaultSpace, draftSpace });
+    if (followed) dispatch(actions.setMetadata(followed));
   }, [defaultFolder, defaultSpace, memo, parentMemoName, actions, dispatch, getState]);
 
   const insertTranscribedText = useCallback((text: string) => editorRef.current?.insertMarkdown(text), []);

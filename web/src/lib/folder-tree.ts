@@ -60,6 +60,10 @@ export const folderPathLabel = (folders: readonly Folder[], name: string): strin
   return path.length > 0 ? path.map((folder) => folder.title).join(" / ") : undefined;
 };
 
+/** `name` when the list holds that folder; undefined while the list is unknown or for a folder of another place. */
+export const folderInList = (folders: readonly Folder[] | undefined, name: string | undefined): string | undefined =>
+  name && folders?.some((folder) => folder.name === name) ? name : undefined;
+
 /** Whether `name` is `ancestorName` or sits anywhere beneath it. */
 export const isDescendantOrSelf = (folders: readonly Folder[], ancestorName: string, name: string): boolean =>
   folderPath(folders, name).some((folder) => folder.name === ancestorName);

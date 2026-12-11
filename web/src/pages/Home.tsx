@@ -12,7 +12,9 @@ import { NewMemoProvider } from "@/contexts/NewMemoContext";
 import { useSpaceContext } from "@/contexts/SpaceContext";
 import { useMemoFilters, useMemoSorting } from "@/hooks";
 import useCurrentUser from "@/hooks/useCurrentUser";
+import { useFolders } from "@/hooks/useFolderQueries";
 import { useMemoSuggestions } from "@/hooks/useMemoSuggestions";
+import { folderInList } from "@/lib/folder-tree";
 import { State } from "@/types/proto/api/common_pb";
 import { Memo } from "@/types/proto/api/memo_service_pb";
 import { useTranslate } from "@/utils/i18n";
@@ -28,6 +30,10 @@ const Home = () => {
   const defaultCreateTime = useMemo(() => deriveDefaultCreateTimeFromFilters(filters), [filters]);
   const folderFilter = filters.find((filter) => filter.factor === "folder")?.value;
   const hasFolderFilter = folderFilter !== undefined;
+  // The URL's folder may belong to another place until the sidebar clears it, or for good while
+  // the list cannot load, so a new memo only starts in a folder this place's list holds.
+  const { data: placeFolders } = useFolders(selectedSpaceName, { enabled: hasFolderFilter });
+  const defaultFolder = folderInList(placeFolders, folderFilter);
 
   const memoFilter = useMemoFilters({
     includeMemoViews: true,
@@ -93,8 +99,7 @@ const Home = () => {
             return (
               <MemoEditor
                 // Each Space keeps its own timeline draft; the editor restarts when the Space changes.
-                // The folder filter only survives in its own place, so the open folder is always this place's.
-                draft={{ scope: "home", space: selectedSpaceName, folder: folderFilter || undefined, createTime: defaultCreateTime }}
+                draft={{ scope: "home", space: selectedSpaceName, folder: defaultFolder, createTime: defaultCreateTime }}
                 autoFocus={claimHomeAutoFocus}
                 className={useGrid ? undefined : "mb-2"}
                 placeholder={t("editor.any-thoughts")}

@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { buildFolderTree, folderPath, folderPathLabel, isDescendantOrSelf } from "@/lib/folder-tree";
+import { buildFolderTree, folderInList, folderPath, folderPathLabel, isDescendantOrSelf } from "@/lib/folder-tree";
 import { type Folder, FolderSchema } from "@/types/proto/api/folder_service_pb";
 
 const folder = (name: string, title: string, parent?: string, sortOrder = 0): Folder =>
@@ -85,5 +85,14 @@ describe("folderPathLabel", () => {
     const folders = [folder("a", "Work"), folder("b", "Plans", "a")];
     expect(folderPathLabel(folders, "folders/b")).toBe("Work / Plans");
     expect(folderPathLabel(folders, "folders/x")).toBeUndefined();
+  });
+});
+
+describe("folderInList", () => {
+  it("keeps a folder only while the list holds it", () => {
+    const folders = [folder("a", "Work")];
+    expect(folderInList(folders, "folders/a")).toBe("folders/a");
+    expect(folderInList(folders, "folders/x")).toBeUndefined();
+    expect(folderInList(undefined, "folders/a")).toBeUndefined();
   });
 });

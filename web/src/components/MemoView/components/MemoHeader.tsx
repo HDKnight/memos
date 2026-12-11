@@ -16,6 +16,7 @@ import { Visibility } from "@/types/proto/api/memo_service_pb";
 import type { User } from "@/types/proto/api/user_service_pb";
 import { useTranslate } from "@/utils/i18n";
 import { getVisibilityOption } from "@/utils/memo";
+import { canFileMemoIn } from "@/utils/user";
 import MemoActionMenu from "../../MemoActionMenu";
 import { ReactionSelector } from "../../MemoReactionListView";
 import UserAvatar from "../../UserAvatar";
@@ -123,8 +124,8 @@ const SavedActions = ({ cardRef, showReactions, showVisibility, parentPage, read
   const { memo, currentUser, isArchived } = useMemoViewContext();
   const visibilityOption = getVisibilityOption(memo.visibility);
   const unreachable = useReachability() === "unreachable";
-  // Folders outside a Space are their creator's own, so only the author files a memo; a comment lives under its parent.
-  const canFile = !readonly && !isArchived && !memo.parent && Boolean(currentUser) && memo.creator === currentUser?.name;
+  // A comment lives under its parent; a memo is filed by its author, or by an admin among a Space's folders.
+  const canFile = !readonly && !isArchived && !memo.parent && canFileMemoIn(memo, memo.space || undefined, currentUser);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   // Mounted on first use, so a feed of cards loads no folders until one is filed.
   const [folderDialogMounted, setFolderDialogMounted] = useState(false);

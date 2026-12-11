@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   listProps: undefined as Record<string, unknown> | undefined,
   memoViewProps: undefined as Record<string, unknown> | undefined,
   filterOptions: undefined as Record<string, unknown> | undefined,
+  filters: [] as Array<{ factor: string; value: string }>,
+  placeFolders: undefined as Array<{ name: string }> | undefined,
 }));
 
 vi.mock("@/components/MemoEditor", () => ({
@@ -64,7 +66,7 @@ vi.mock("@/contexts/GlobalMemoEditorContext", () => ({
 }));
 
 vi.mock("@/contexts/MemoFilterContext", () => ({
-  useMemoFilterContext: () => ({ filters: [] }),
+  useMemoFilterContext: () => ({ filters: state.filters }),
 }));
 
 vi.mock("@/contexts/NewMemoContext", () => ({
@@ -93,6 +95,10 @@ vi.mock("@/hooks", () => ({
   useMemoSorting: () => ({ listSort: undefined, orderBy: "create_time desc" }),
 }));
 
+vi.mock("@/hooks/useFolderQueries", () => ({
+  useFolders: () => ({ data: state.placeFolders }),
+}));
+
 vi.mock("@/hooks/useCurrentUser", () => ({
   default: () => ({ name: "users/steven", username: "steven" }),
 }));
@@ -109,6 +115,8 @@ describe("<Home>", () => {
     state.listProps = undefined;
     state.memoViewProps = undefined;
     state.filterOptions = undefined;
+    state.filters = [];
+    state.placeFolders = undefined;
   });
   it("renders the editor and memo cards synchronously without blank placeholders", () => {
     render(<Home />);
@@ -139,5 +147,19 @@ describe("<Home>", () => {
     expect(state.editorProps).toMatchObject({
       draft: { scope: "home", space: "spaces/product" },
     });
+  });
+
+  it("starts a new memo in the open folder only once this place's list holds it", () => {
+    state.filters = [{ factor: "folder", value: "folders/work" }];
+    const { rerender } = render(<Home />);
+    expect(state.editorProps).toMatchObject({ draft: { folder: undefined } });
+
+    state.placeFolders = [{ name: "folders/other" }];
+    rerender(<Home />);
+    expect(state.editorProps).toMatchObject({ draft: { folder: undefined } });
+
+    state.placeFolders = [{ name: "folders/work" }];
+    rerender(<Home />);
+    expect(state.editorProps).toMatchObject({ draft: { folder: "folders/work" } });
   });
 });

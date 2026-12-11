@@ -56,6 +56,24 @@ describe("FolderPicker", () => {
   });
 });
 
+describe("FolderPicker with a folder the list does not hold", () => {
+  it("marks the root option, so the stale folder can be cleared", () => {
+    const onSelect = vi.fn();
+    render(<FolderPicker folders={FOLDERS} value="folders/gone" rootLabel="folder.none" onSelect={onSelect} />);
+    expect(screen.getByRole("button", { name: "folder.none" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("lets the dialog clear it", async () => {
+    const onConfirm = vi.fn();
+    render(
+      <FolderPickerDialog open onOpenChange={vi.fn()} purpose="move-memo" folders={FOLDERS} value="folders/gone" onConfirm={onConfirm} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "folder.none" }));
+    fireEvent.click(screen.getByRole("button", { name: "common.save" }));
+    await waitFor(() => expect(onConfirm).toHaveBeenCalledWith(undefined));
+  });
+});
+
 describe("FolderPickerDialog", () => {
   it("saves the chosen folder for a memo", async () => {
     const onConfirm = vi.fn();

@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { folderServiceClient } from "@/connect";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import { memoKeys } from "@/hooks/useMemoQueries";
@@ -32,6 +33,16 @@ export function useFolders(space?: string, options?: { enabled?: boolean }) {
     queryFn: async () => (await folderServiceClient.listFolders({ space: space ?? "" })).folders,
     enabled: Boolean(viewerName) && (options?.enabled ?? true),
   });
+}
+
+/** Reads a place's folders from the cache without fetching, for an event handler; undefined until a list has loaded them. */
+export function useCachedFolders(): (space?: string) => Folder[] | undefined {
+  const queryClient = useQueryClient();
+  const viewerName = useCurrentUser()?.name ?? "";
+  return useCallback(
+    (space?: string) => (viewerName ? queryClient.getQueryData<Folder[]>(folderKeys.list(viewerName, folderScope(space))) : undefined),
+    [queryClient, viewerName],
+  );
 }
 
 export function useCreateFolder() {

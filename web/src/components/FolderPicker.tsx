@@ -56,6 +56,8 @@ interface FolderPickerProps {
 /** Every folder of one scope as an indented list, headed by a root option (top level, or no folder). */
 export const FolderPicker = ({ folders, value, rootLabel, isDisabled, onSelect }: FolderPickerProps) => {
   const tree = useMemo(() => buildFolderTree(folders), [folders]);
+  // A chosen folder the list no longer holds (deleted, or out of reach) reads as the root option.
+  const rootSelected = value === undefined || !folders.some((folder) => folder.name === value);
   const renderNodes = (nodes: FolderNode[]) =>
     nodes.map((node) => (
       <div key={node.folder.name} className="contents">
@@ -73,7 +75,7 @@ export const FolderPicker = ({ folders, value, rootLabel, isDisabled, onSelect }
 
   return (
     <div className="flex max-h-80 flex-col gap-0.5 overflow-y-auto">
-      <PickerRow icon={MinusIcon} label={rootLabel} depth={0} selected={value === undefined} onClick={() => onSelect(undefined)} />
+      <PickerRow icon={MinusIcon} label={rootLabel} depth={0} selected={rootSelected} onClick={() => onSelect(undefined)} />
       {renderNodes(tree)}
     </div>
   );

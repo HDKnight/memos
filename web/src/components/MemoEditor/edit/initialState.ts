@@ -63,6 +63,29 @@ export const defaultFolderFor = ({
   draftSpace?: string;
 }): string | undefined => (draftSpace && draftSpace !== defaultSpace ? undefined : defaultFolder);
 
+/**
+ * The draft's folder once the list's folder changes from `previous` to `next`, or undefined to
+ * leave the draft alone. A new memo follows the list, as it follows the calendar's day: a
+ * folder the previous list put on the draft is replaced, a folder the user chose stays.
+ */
+export const followListFolder = ({
+  previous,
+  next,
+  current,
+  defaultSpace,
+  draftSpace,
+}: {
+  previous?: string;
+  next?: string;
+  /** The draft's folder now. */
+  current?: string;
+  defaultSpace?: string;
+  draftSpace?: string;
+}): { folder?: string } | undefined => {
+  if (current !== undefined && current !== previous) return undefined;
+  return { folder: defaultFolderFor({ defaultFolder: next, defaultSpace, draftSpace }) };
+};
+
 export interface InitialEditorStateOptions {
   /** The memo being edited; its draft is never restored from the cache. */
   memo?: Memo;

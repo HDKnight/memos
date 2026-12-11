@@ -22,6 +22,8 @@ const mocks = vi.hoisted(() => ({
   isSpaceReady: true,
   pathname: "/",
   desktop: true,
+  folderFilter: undefined as string | undefined,
+  cachedFolders: undefined as Array<{ name: string }> | undefined,
 }));
 
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -45,6 +47,14 @@ vi.mock("@/contexts/AuthContext", () => ({
 
 vi.mock("@/contexts/SpaceContext", () => ({
   useSpaceContext: () => ({ selectedSpaceName: mocks.selectedSpaceName, isSpaceReady: mocks.isSpaceReady }),
+}));
+
+vi.mock("@/contexts/MemoFilterContext", () => ({
+  useOptionalMemoFilterContext: () => ({ filters: mocks.folderFilter ? [{ factor: "folder", value: mocks.folderFilter }] : [] }),
+}));
+
+vi.mock("@/hooks/useFolderQueries", () => ({
+  useCachedFolders: () => () => mocks.cachedFolders,
 }));
 
 vi.mock("@/hooks/useCurrentUser", () => ({
@@ -140,6 +150,19 @@ describe("GlobalMemoEditorProvider", () => {
     mocks.isSpaceReady = true;
     mocks.pathname = "/";
     mocks.desktop = true;
+    mocks.folderFilter = undefined;
+    mocks.cachedFolders = undefined;
+  });
+
+  it.each([
+    ["the place's list is not loaded", undefined, undefined],
+    ["the folder belongs to another place", [{ name: "folders/other" }], undefined],
+    ["the place's list holds the folder", [{ name: "folders/work" }], "folders/work"],
+  ])("files the new memo in the open folder only when %s", async (_case, cachedFolders, folder) => {
+    mocks.folderFilter = "folders/work";
+    mocks.cachedFolders = cachedFolders;
+    await openViaTrigger();
+    expect(mocks.editorProps?.draft).toMatchObject({ scope: "global", folder });
   });
 
   it("allows Home autofocus once after settings finish loading", () => {

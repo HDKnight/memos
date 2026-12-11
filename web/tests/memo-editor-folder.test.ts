@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultFolderFor, initialEditorState } from "@/components/MemoEditor/edit/initialState";
+import { defaultFolderFor, followListFolder, initialEditorState } from "@/components/MemoEditor/edit/initialState";
 import { cacheService } from "@/components/MemoEditor/edit/services/cacheService";
 import { memoService } from "@/components/MemoEditor/edit/services/memoService";
 import { createInitialState, type EditorState, editorActions, editorReducer } from "@/components/MemoEditor/edit/state";
@@ -150,6 +150,26 @@ describe("the editor's folder", () => {
     it("gives a comment no folder", () => {
       cacheService.saveNow("k", { content: "Draft", attachments: [], folder: "folders/b" });
       expect(initialEditorState({ draftKey: "k", defaultFolder: "folders/a" }).metadata.folder).toBeUndefined();
+    });
+  });
+
+  describe("following the list's folder", () => {
+    it("fills in the list's folder once the place's list holds it", () => {
+      expect(followListFolder({ previous: undefined, next: "folders/a" })).toEqual({ folder: "folders/a" });
+    });
+
+    it("replaces the folder the previous list put on the draft, and clears it on leaving the folder", () => {
+      expect(followListFolder({ previous: "folders/a", next: "folders/b", current: "folders/a" })).toEqual({ folder: "folders/b" });
+      expect(followListFolder({ previous: "folders/a", next: undefined, current: "folders/a" })).toEqual({ folder: undefined });
+    });
+
+    it("keeps a folder the user chose", () => {
+      expect(followListFolder({ previous: "folders/a", next: "folders/b", current: "folders/c" })).toBeUndefined();
+      expect(followListFolder({ previous: undefined, next: "folders/b", current: "folders/c" })).toBeUndefined();
+    });
+
+    it("does not file a draft placed in another Space", () => {
+      expect(followListFolder({ previous: undefined, next: "folders/a", draftSpace: "spaces/work" })).toEqual({ folder: undefined });
     });
   });
 
