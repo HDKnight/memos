@@ -42,12 +42,12 @@
   - 分栏：`Columns2`
   - 预览：`Eye`
 - “＋”菜单里原有的“Markdown 模式”勾选项保留，与分段控件联动（勾选 = 原文，取消 = 实时预览），设置页开关不变。
-- 快捷键：`Ctrl/Cmd + Shift + P` 在“当前编辑模式”和“预览”之间来回切换。
+- 快捷键：`Ctrl/Cmd + Alt + P` 在“当前编辑模式”和“预览”之间来回切换（不用 `Ctrl+Shift+P`，它在 Firefox 中打开隐私窗口且无法被网页拦截）。
 - 预览模式下：
   - 正文区域不可编辑；插入菜单中会改动正文的动作（插入图片、表格等）禁用；可见性、空间、文件夹、附件等元数据仍可修改；“保存”按钮可用。
   - 预览中的任务列表复选框只读，避免误改正文。
 - 分栏模式：
-  - 仅在编辑区宽度不小于 720px 时可选；更窄时该按钮禁用并提示“屏幕太窄，无法分栏”；若在分栏模式下窗口被缩窄，自动退回原文模式。
+  - 仅在编辑区宽度不小于 720px 时可选；更窄时该按钮禁用并提示“屏幕太窄，无法分栏”；若在分栏模式下编辑区被缩窄，自动退回账号偏好对应的编辑模式（不改写偏好）。
   - 聚焦模式下同样可用，左右各占一半。
 - 切换模式不丢失内容、不打断草稿自动保存；切回可编辑模式时恢复光标到切换前的位置（编辑器支持时）。
 
@@ -61,8 +61,10 @@
   - `rich` / `source`：保持现有 `Editor`。
   - `preview`：渲染 `MemoContentView`（`view/MemoContentView.tsx`），传入当前草稿内容和附件（附件拼法沿用 `EditorContent.tsx` 现有逻辑），不传 `onTaskToggle`。
   - `split`：左侧 `Editor mode="source"`，右侧 `MemoContentView`；右侧内容用 150ms 防抖跟随草稿更新。
+  - 预览与分栏时 `Editor` 不卸载（预览时隐藏），保证 `EditorController`、草稿与光标不受影响。
+  - 草稿为空时，预览区显示“暂无内容可预览”。
 - 新增 `EditorViewModeSwitch.tsx`（`edit/Toolbar/`），沿用现有 `Button`、`Tooltip` 组件与 `mu-compact` 尺寸。
-- 文案：在 `en.json` 新增 `editor.view-mode.{live,source,split,preview,split-too-narrow}`，并补齐所有语言文件（`tests/locale-resources.test.ts` 要求），中文为“实时预览 / 原文 / 分栏 / 预览 / 屏幕太窄，无法分栏”。
+- 文案：在 `en.json` 新增 `editor.view-mode.{label,live,source,split,preview,split-too-narrow,preview-empty}`，并补齐全部 47 个语言文件（`tests/locale-resources.test.ts` 要求）；`zh-Hans`、`zh-Hant` 给出中文，其余语言暂用英文。
 
 ## 滚动同步
 
