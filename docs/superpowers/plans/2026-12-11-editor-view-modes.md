@@ -14,7 +14,7 @@
 - 每个任务结束前 `pnpm lint` 与相关 `pnpm vitest run <file>` 必须通过；最后跑全量 `pnpm test`。
 - 新增文案先加到 `src/locales/en.json`，再补齐全部 47 个语言文件；`zh-Hans`、`zh-Hant` 用中文，其余用英文。
 - 文案 key 必须以字面量字符串出现在源码中（`tests/locale-resources.test.ts` 靠字面量统计引用）。
-- 分栏最小编辑区宽度：720px。
+- 分栏最小编辑区宽度：560px；聚焦模式下分栏时聚焦框加宽到 `max-w-6xl`。
 - 快捷键：`Ctrl/Cmd + Alt + P`。
 - 分栏预览防抖：150ms。
 - `split`/`preview` 不得写入 `userEditorSetting.sourceMode`。
@@ -853,7 +853,7 @@ import type { EditorViewModeControl } from "./types";
 在 `const { containerRef: editorContainerRef, ... } = useFocusMode(isFocusMode);` 之后加：
 
 ```tsx
-  const canSplit = useElementWidthAtLeast(editorContainerRef, 720);
+  const canSplit = useElementWidthAtLeast(editorContainerRef, 560);
   const viewModeControl: EditorViewModeControl = { mode: view.mode, canSplit, onChange: view.setMode };
 
   useEffect(() => {
