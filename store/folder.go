@@ -113,6 +113,12 @@ func (s *Store) CreateFolder(ctx context.Context, create *Folder) (*Folder, erro
 // ListFolders returns folders matching find, ordered with root folders first,
 // then by sort order, title, and ID.
 func (s *Store) ListFolders(ctx context.Context, find *FindFolder) ([]*Folder, error) {
+	if find == nil {
+		return nil, errors.New("folder find is required")
+	}
+	if find.Personal && find.CreatorID == nil {
+		return nil, errors.New("personal folder listing requires creator")
+	}
 	return s.driver.ListFolders(ctx, find)
 }
 

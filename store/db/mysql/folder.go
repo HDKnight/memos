@@ -141,6 +141,11 @@ func (d *DB) UpdateFolder(ctx context.Context, update *store.UpdateFolder) (*sto
 		}
 	}
 	if path != folder.Path {
+		// Lock the subtree first so a child created under a locked descendant
+		// commits before the rewrite reads the subtree.
+		if err := lockMySQLFolderSubtree(ctx, tx, folder.Path); err != nil {
+			return nil, err
+		}
 		if _, err := tx.ExecContext(ctx, "UPDATE `folder` SET `path` = CONCAT(?, SUBSTRING(`path`, ?)) WHERE `path` LIKE ?",
 			path, len(folder.Path)+1, folder.Path+"%"); err != nil {
 			return nil, errors.Wrap(err, "failed to move folder subtree")
@@ -214,6 +219,21 @@ func getMySQLFolder(ctx context.Context, tx *sql.Tx, id int32, forUpdate bool) (
 		return nil, nil
 	}
 	return folder, err
+}
+
+func lockMySQLFolderSubtree(ctx context.Context, tx *sql.Tx, path string) error {
+	rows, err := tx.QueryContext(ctx, "SELECT `id` FROM `folder` WHERE `path` LIKE ? FOR UPDATE", path+"%")
+	if err != nil {
+		return errors.Wrap(err, "failed to lock folder subtree")
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int32
+		if err := rows.Scan(&id); err != nil {
+			return errors.Wrap(err, "failed to lock folder subtree")
+		}
+	}
+	return errors.Wrap(rows.Err(), "failed to lock folder subtree")
 }
 
 func scanMySQLFolder(row interface{ Scan(...any) error }) (*store.Folder, error) {

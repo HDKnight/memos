@@ -142,6 +142,10 @@ func TestFolderList(t *testing.T) {
 	personal, err := ts.ListFolders(ctx, &store.FindFolder{Personal: true, CreatorID: &owner.ID})
 	require.NoError(t, err)
 	require.Equal(t, []string{"Personal"}, folderTitles(personal))
+	_, err = ts.ListFolders(ctx, &store.FindFolder{Personal: true})
+	require.Error(t, err, "personal listing must name its creator")
+	_, err = ts.GetFolder(ctx, &store.FindFolder{Personal: true})
+	require.Error(t, err)
 
 	subtree, err := ts.ListFolders(ctx, &store.FindFolder{PathPrefix: &beta.Path})
 	require.NoError(t, err)
