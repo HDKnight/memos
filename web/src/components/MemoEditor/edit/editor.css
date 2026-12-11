@@ -30,6 +30,17 @@
   }
 }
 
+/* The rendered preview scrolls on its own, at the editor's height, so split panes line up. */
+.memo-editor-preview {
+  max-height: 50vh;
+  overflow-y: auto;
+  &[data-focus-mode] {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+  }
+}
+
 /*
  * Focus mode's toggle (useFocusMode): the frame's box moves and resizes between its
  * place on the page and the sheet, its two looks cross-fading inside it at their

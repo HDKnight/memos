@@ -1,21 +1,28 @@
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+import { useTranslate } from "@/utils/i18n";
+import { MemoContentView } from "../../view/MemoContentView";
 import Editor from "../Editor";
+import { useScrollSync } from "../hooks/useScrollSync";
 import { useEditorContext, useEditorSelector } from "../state";
 import type { EditorContentProps } from "../types";
 import { attachmentOfLocalFile } from "../types/attachment";
 import type { EditorController } from "../types/editorController";
+
+const SPLIT_PREVIEW_DELAY_MS = 150;
 
 // The editor itself is imported eagerly: the memo view needs it on every page, so
 // splitting it would only make the composer paint empty for a beat. The session
 // around it is what loads lazily (see MemoEditor.tsx).
 
 /**
- * Hosts the Markdown Editor behind the EditorController contract. The
- * editor writes into state.content on every change.
+ * Hosts the Markdown Editor behind the EditorController contract, and the read-only
+ * preview beside it or in its place. The Editor stays mounted in every mode so the
+ * controller, caret and draft survive a switch.
  */
 export const EditorContent = forwardRef<EditorController, EditorContentProps>(
-  ({ placeholder, sourceMode, onSubmit, onFiles, onSuggestTags }, ref) => {
-    const isSourceMode = sourceMode.isSourceMode;
+  ({ placeholder, viewMode, editorMode, onSubmit, onFiles, onSuggestTags }, ref) => {
+    const t = useTranslate();
     const { actions, dispatch } = useEditorContext();
     const content = useEditorSelector((s) => s.content);
     const isFocusMode = useEditorSelector((s) => s.ui.isFocusMode);
@@ -28,25 +35,60 @@ export const EditorContent = forwardRef<EditorController, EditorContentProps>(
       [savedAttachments, localFiles],
     );
 
+    const isSplit = viewMode === "split";
+    const isPreview = viewMode === "preview";
+    const [splitContent, setSplitContent] = useState(content);
+    useEffect(() => {
+      if (!isSplit) return;
+      const timer = setTimeout(() => setSplitContent(content), SPLIT_PREVIEW_DELAY_MS);
+      return () => clearTimeout(timer);
+    }, [content, isSplit]);
+    const previewContent = isSplit ? splitContent : content;
+
+    const editorPaneRef = useRef<HTMLDivElement>(null);
+    const previewPaneRef = useRef<HTMLDivElement>(null);
+    const getEditorScroller = useCallback(() => editorPaneRef.current?.querySelector<HTMLElement>(".memo-editor-scroller") ?? null, []);
+    const getPreviewScroller = useCallback(() => previewPaneRef.current, []);
+    useScrollSync(getEditorScroller, getPreviewScroller, isSplit);
+
     const handleContentChange = (content: string) => {
       dispatch(actions.updateContent(content));
     };
 
     return (
-      <div className="relative w-full flex flex-col flex-1">
-        <Editor
-          ref={ref}
-          className="memo-editor-content"
-          value={content}
-          placeholder={placeholder || ""}
-          isFocusMode={isFocusMode}
-          mode={isSourceMode ? "source" : "rich"}
-          attachments={attachments}
-          onContentChange={handleContentChange}
-          onSuggestTags={onSuggestTags}
-          onFiles={onFiles}
-          onSubmit={onSubmit}
-        />
+      <div className={cn("relative flex w-full flex-1", isSplit ? "flex-row gap-4" : "flex-col", isFocusMode && "min-h-0")}>
+        <div
+          ref={editorPaneRef}
+          hidden={isPreview}
+          className={cn("flex min-w-0 flex-col", isSplit ? "flex-1 basis-0" : "w-full", isFocusMode && "min-h-0 flex-1")}
+        >
+          <Editor
+            ref={ref}
+            className="memo-editor-content"
+            value={content}
+            placeholder={placeholder || ""}
+            isFocusMode={isFocusMode}
+            mode={editorMode}
+            attachments={attachments}
+            onContentChange={handleContentChange}
+            onSuggestTags={onSuggestTags}
+            onFiles={onFiles}
+            onSubmit={onSubmit}
+          />
+        </div>
+        {(isSplit || isPreview) && (
+          <div
+            ref={previewPaneRef}
+            data-focus-mode={isFocusMode || undefined}
+            className={cn("memo-editor-preview min-w-0", isSplit ? "flex-1 basis-0 border-s border-mu-line ps-4" : "w-full")}
+          >
+            {previewContent.trim() ? (
+              <MemoContentView content={previewContent} attachments={attachments} />
+            ) : (
+              <p className="text-sm text-mu-text-secondary">{t("editor.view-mode.preview-empty")}</p>
+            )}
+          </div>
+        )}
       </div>
     );
   },

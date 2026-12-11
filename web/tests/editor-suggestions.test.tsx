@@ -13,7 +13,8 @@ import { getMemoSuggestions, type MemoSuggestion } from "@/lib/memo-suggestions"
 import { type SuggestTagsResponse, SuggestTagsResponseSchema } from "@/types/proto/api/ai_service_pb";
 import { Visibility } from "@/types/proto/api/memo_service_pb";
 
-vi.mock("@/utils/i18n", () => ({
+vi.mock("@/utils/i18n", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/i18n")>()),
   useTranslate: () => (key: string, values?: { visibility: string }) => (values ? `Set to ${values.visibility}` : key),
 }));
 vi.mock("@/hooks/useUserQueries", () => ({
@@ -36,7 +37,7 @@ function Harness({ suggestions, space }: { suggestions: MemoSuggestion[]; space?
   controller = useRef<EditorController>(null);
   return (
     <>
-      <EditorContent ref={controller} sourceMode={{ isSourceMode: false, onToggle: vi.fn() }} onSubmit={vi.fn()} onFiles={vi.fn()} />
+      <EditorContent ref={controller} viewMode="rich" editorMode="rich" onSubmit={vi.fn()} onFiles={vi.fn()} />
       <EditorSuggestions onRetry={requestTags} suggestions={suggestions} controllerRef={controller} space={space} />
     </>
   );

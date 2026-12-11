@@ -1,3 +1,4 @@
+import type { EditorMode } from "@usememos/editor";
 import type { ReactNode } from "react";
 import type { MemoSuggestion } from "@/lib/memo-suggestions";
 import type { Attachment } from "@/types/proto/api/attachment_service_pb";
@@ -64,7 +65,9 @@ export interface EditSessionProps {
 export interface EditorContentProps {
   onSuggestTags?: (content: string) => void;
   placeholder?: string;
-  sourceMode: EditorSourceModeToggle;
+  viewMode: EditorViewMode;
+  /** The editing mode the hidden or side-by-side Editor runs in. */
+  editorMode: EditorMode;
   /** Invoked by the in-editor save shortcut (Cmd/Ctrl+Enter). */
   onSubmit: () => void;
   onFiles: (files: File[], origin: EditorFileOrigin) => void;
