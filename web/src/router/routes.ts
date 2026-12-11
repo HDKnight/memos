@@ -104,6 +104,10 @@ const withoutFolderFilter = (search: string): string => {
   return query ? `?${query}` : "";
 };
 
+/** The list of a folder's memos: the Space's timeline for a Space's folder, the personal Home otherwise. */
+export const getFolderViewPath = (folder: string, spaceName?: string): string =>
+  `${buildCollectionPath(ROUTES.HOME, spaceName)}?${new URLSearchParams({ filter: `folder:${encodeURIComponent(folder)}` })}`;
+
 /** The canonical all-Space collection for one creator. */
 export const getCreatorHomePath = (username: string): string => `${ROUTES.HOME}${withCollectionCreator("", username)}`;
 

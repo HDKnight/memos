@@ -1,6 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
-import { buildFolderTree, folderPath, isDescendantOrSelf } from "@/lib/folder-tree";
+import { buildFolderTree, folderPath, folderPathLabel, isDescendantOrSelf } from "@/lib/folder-tree";
 import { type Folder, FolderSchema } from "@/types/proto/api/folder_service_pb";
 
 const folder = (name: string, title: string, parent?: string, sortOrder = 0): Folder =>
@@ -77,5 +77,13 @@ describe("isDescendantOrSelf", () => {
   it("is false for ancestors and unrelated folders", () => {
     expect(isDescendantOrSelf(folders, "folders/c", "folders/a")).toBe(false);
     expect(isDescendantOrSelf(folders, "folders/a", "folders/d")).toBe(false);
+  });
+});
+
+describe("folderPathLabel", () => {
+  it("reads the path from the top-level ancestor down, and nothing for an unknown folder", () => {
+    const folders = [folder("a", "Work"), folder("b", "Plans", "a")];
+    expect(folderPathLabel(folders, "folders/b")).toBe("Work / Plans");
+    expect(folderPathLabel(folders, "folders/x")).toBeUndefined();
   });
 });

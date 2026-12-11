@@ -464,6 +464,7 @@ const FIELD_OF_PATH: Record<string, keyof Memo> = {
   content: "content",
   visibility: "visibility",
   space: "space",
+  folder: "folder",
   pinned: "pinned",
   location: "location",
   attachments: "attachments",

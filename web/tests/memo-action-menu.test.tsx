@@ -70,6 +70,40 @@ describe("MemoActionMenu", () => {
     expect(separators[separators.length - 1].nextElementSibling).toBe(screen.getByRole("menuitem", { name: "common.delete" }));
   });
 
+  it("files the author's memo from beside Pin and Archive", async () => {
+    const onMoveToFolder = vi.fn();
+    render(
+      <MemoryRouter>
+        <MemoActionMenu memo={memoOf()} onMoveToFolder={onMoveToFolder} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "common.more" }));
+    await screen.findByRole("menuitem", { name: "folder.move-memo" });
+    expect(menuItemLabels()).toEqual([
+      "common.edit",
+      "common.pin",
+      "common.archive",
+      "folder.move-memo",
+      "common.open",
+      "common.copy",
+      "common.delete",
+    ]);
+
+    fireEvent.click(screen.getByRole("menuitem", { name: "folder.move-memo" }));
+    expect(onMoveToFolder).toHaveBeenCalledOnce();
+  });
+
+  it("never files a comment", async () => {
+    render(
+      <MemoryRouter>
+        <MemoActionMenu memo={memoOf({ name: "memos/2", parent: "memos/1" })} onMoveToFolder={vi.fn()} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "common.more" }));
+    await screen.findByRole("menuitem", { name: "common.copy" });
+    expect(screen.queryByRole("menuitem", { name: "folder.move-memo" })).toBeNull();
+  });
+
   it("offers Unpin on a pinned memo", async () => {
     await openMenu(memoOf({ pinned: true }));
     fireEvent.click(screen.getByRole("menuitem", { name: "common.unpin" }));

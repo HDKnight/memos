@@ -18,6 +18,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
   parentMemoName,
   space,
   canChooseSpace,
+  canChooseFolder,
   defaultVisibility,
   onAudioRecorderClick,
   viewToggles,
@@ -39,6 +40,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
   const isUploading = useEditorSelector((s) => s.ui.isLoading.uploading);
   const location = useEditorSelector((s) => s.metadata.location);
   const visibility = useEditorSelector((s) => s.metadata.visibility);
+  const folder = useEditorSelector((s) => s.metadata.folder);
   const blockedMessage =
     valid || isSaving
       ? undefined
@@ -120,6 +122,9 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
           contentLocked={viewMode.mode === "preview"}
           onInsertImages={onInsertImages}
           onDrawingClick={onDrawingClick}
+          folder={
+            canChooseFolder ? { value: folder, space, onChange: (next) => dispatch(actions.setMetadata({ folder: next })) } : undefined
+          }
         />
         <AudienceMenu
           value={visibility}

@@ -54,6 +54,12 @@ export const buildFolderTree = (folders: readonly Folder[]): FolderNode[] => {
 /** The chain from the top-level ancestor down to the folder itself; empty when the folder is unknown. */
 export const folderPath = (folders: readonly Folder[], name: string): Folder[] => pathFrom(indexByName(folders), name);
 
+/** The folder's path as people read it, `A / B`; undefined when the folder is not in the list. */
+export const folderPathLabel = (folders: readonly Folder[], name: string): string | undefined => {
+  const path = folderPath(folders, name);
+  return path.length > 0 ? path.map((folder) => folder.title).join(" / ") : undefined;
+};
+
 /** Whether `name` is `ancestorName` or sits anywhere beneath it. */
 export const isDescendantOrSelf = (folders: readonly Folder[], ancestorName: string, name: string): boolean =>
   folderPath(folders, name).some((folder) => folder.name === ancestorName);

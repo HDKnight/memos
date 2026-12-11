@@ -46,6 +46,23 @@ export const defaultVisibilityFor = ({
   return parent.visibility === Visibility.VISIBILITY_UNSPECIFIED ? userDefault : parent.visibility;
 };
 
+/**
+ * The folder a new memo starts in: the one the list shows, which belongs to the place the
+ * memo is written in. A draft placed in another Space through its own Space chooser is not
+ * filed there.
+ */
+export const defaultFolderFor = ({
+  defaultFolder,
+  defaultSpace,
+  draftSpace,
+}: {
+  defaultFolder?: string;
+  /** The Space the host fixes for the new memo. */
+  defaultSpace?: string;
+  /** The Space the draft itself chose. */
+  draftSpace?: string;
+}): string | undefined => (draftSpace && draftSpace !== defaultSpace ? undefined : defaultFolder);
+
 export interface InitialEditorStateOptions {
   /** The memo being edited; its draft is never restored from the cache. */
   memo?: Memo;
@@ -57,6 +74,10 @@ export interface InitialEditorStateOptions {
   defaultLocation?: Location;
   /** Whether the draft may carry a Space of its own; a comment's Space is its parent's. */
   canChooseSpace?: boolean;
+  /** Whether a new draft may be filed in a folder; a comment never is. */
+  canChooseFolder?: boolean;
+  /** The folder the host's list shows, in the place the new memo is written; see `defaultFolderFor`. */
+  defaultFolder?: string;
 }
 
 /** A memo's update time as the string an edit draft is stamped with. */
@@ -77,6 +98,8 @@ export function initialEditorState({
   defaultCreateTime,
   defaultLocation,
   canChooseSpace = false,
+  canChooseFolder = false,
+  defaultFolder,
 }: InitialEditorStateOptions): EditorState {
   const base = createInitialState(initialFocusMode);
   if (memo) {
@@ -89,6 +112,13 @@ export function initialEditorState({
       cacheService.clear(draftKey);
       return { ...base, ...fromMemo };
     }
+    // A draft written before folders says nothing about one: the memo's folder stays while the draft keeps its Space.
+    const folder =
+      draft.folder !== undefined
+        ? (draft.folder ?? undefined)
+        : draft.space === fromMemo.metadata.space
+          ? fromMemo.metadata.folder
+          : undefined;
     return {
       ...base,
       ...fromMemo,
@@ -99,12 +129,14 @@ export function initialEditorState({
         location: draft.location === null ? undefined : (draft.location ?? fromMemo.metadata.location),
         visibility: draft.visibility ?? fromMemo.metadata.visibility,
         space: draft.space,
+        folder,
       },
       restoredEditDraft: { memoChanged: draft.baseUpdateTime !== memoUpdateTimeKey(memo), baseUpdateTime: draft.baseUpdateTime },
     };
   }
   const draft = cacheService.loadDraft(draftKey);
   const visibility = draft.visibility ?? defaultVisibility ?? base.metadata.visibility;
+  const space = canChooseSpace ? draft.space : undefined;
   return {
     ...base,
     content: draft.content,
@@ -113,7 +145,8 @@ export function initialEditorState({
       attachments: draft.attachments.length > 0 ? draft.attachments : base.metadata.attachments,
       location: draft.location === null ? undefined : (draft.location ?? defaultLocation),
       visibility,
-      space: canChooseSpace ? draft.space : undefined,
+      space,
+      folder: canChooseFolder ? (draft.folder ?? defaultFolderFor({ defaultFolder, draftSpace: space })) : undefined,
     },
     timestamps: defaultCreateTime ? { createTime: defaultCreateTime, updateTime: defaultCreateTime } : base.timestamps,
   };

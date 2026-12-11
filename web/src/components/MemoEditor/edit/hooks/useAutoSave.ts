@@ -11,6 +11,7 @@ const draftFromState = ({ content, metadata }: Pick<EditorState, "content" | "me
   attachments: metadata.attachments,
   location: metadata.location ?? null,
   space: metadata.space,
+  folder: metadata.folder ?? null,
   visibility: metadata.visibility,
 });
 
@@ -33,6 +34,7 @@ export const editDraftBaseOf = (memo: Memo): EditDraftBase => ({
 const sameDraft = (left: EditorDraft, right: EditorDraft): boolean =>
   left.content === right.content &&
   left.space === right.space &&
+  (left.folder ?? null) === (right.folder ?? null) &&
   left.visibility === right.visibility &&
   (left.location === right.location || (!!left.location && !!right.location && equals(LocationSchema, left.location, right.location))) &&
   left.attachments.length === right.attachments.length &&

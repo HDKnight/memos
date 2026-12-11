@@ -24,6 +24,8 @@ import { MEMO_TIME_CONTROL_CLASSES } from "../constants";
 import { useMemoViewContext, useMemoViewDerived } from "../MemoViewContext";
 import { createMemoNavigationState, isMemoDetailPath } from "../navigation";
 import type { MemoHeaderProps } from "../types";
+import MemoFolderBadge from "./MemoFolderBadge";
+import MemoFolderMoveDialog from "./MemoFolderMoveDialog";
 import MemoSpaceBadge from "./MemoSpaceBadge";
 
 /** The card's trailing actions are the package's 24px ghost squares (`sm`), whether or not they are package buttons. */
@@ -85,6 +87,7 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, timeDisplay = "relativ
             isCurrentPage={isMemoDetailPath(location.pathname, memo.name)}
           />
           {spaceMetadata}
+          {memo.folder && !memo.parent && <MemoFolderBadge memo={memo} />}
         </div>
         {pending ? <SyncMark item={pending} /> : isNew && <NewBadge />}
       </div>
@@ -117,9 +120,18 @@ interface SavedActionsProps {
 /** The trailing actions of a memo the server has: react, see its audience, and the action menu. */
 const SavedActions = ({ cardRef, showReactions, showVisibility, parentPage, readonly, onEdit }: SavedActionsProps) => {
   const t = useTranslate();
-  const { memo } = useMemoViewContext();
+  const { memo, currentUser, isArchived } = useMemoViewContext();
   const visibilityOption = getVisibilityOption(memo.visibility);
   const unreachable = useReachability() === "unreachable";
+  // Folders outside a Space are their creator's own, so only the author files a memo; a comment lives under its parent.
+  const canFile = !readonly && !isArchived && !memo.parent && Boolean(currentUser) && memo.creator === currentUser?.name;
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  // Mounted on first use, so a feed of cards loads no folders until one is filed.
+  const [folderDialogMounted, setFolderDialogMounted] = useState(false);
+  const openFolderDialog = () => {
+    setFolderDialogMounted(true);
+    setFolderDialogOpen(true);
+  };
 
   return (
     <div data-slot="memo-header-actions" className="flex shrink-0 select-none flex-row items-center justify-end gap-1">
@@ -152,7 +164,15 @@ const SavedActions = ({ cardRef, showReactions, showVisibility, parentPage, read
         </Popover.Root>
       )}
 
-      <MemoActionMenu cardRef={cardRef} memo={memo} parentPage={parentPage} readonly={readonly} onEdit={onEdit} />
+      <MemoActionMenu
+        cardRef={cardRef}
+        memo={memo}
+        parentPage={parentPage}
+        readonly={readonly}
+        onEdit={onEdit}
+        onMoveToFolder={canFile ? openFolderDialog : undefined}
+      />
+      {canFile && folderDialogMounted && <MemoFolderMoveDialog memo={memo} open={folderDialogOpen} onOpenChange={setFolderDialogOpen} />}
     </div>
   );
 };

@@ -15,6 +15,8 @@ export interface EditorState {
     visibility: Visibility;
     /** Destination chosen in an unscoped new-memo composer. */
     space?: string;
+    /** The folder the memo is filed in. A folder belongs to one Space, so a Space change drops it. */
+    folder?: string;
     attachments: Attachment[];
     relations: MemoRelation[];
     location?: Location;

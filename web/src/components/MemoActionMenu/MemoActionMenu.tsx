@@ -12,6 +12,7 @@ import {
   Edit3Icon,
   EllipsisIcon,
   FileTextIcon,
+  FolderInputIcon,
   LinkIcon,
   ListRestartIcon,
   TrashIcon,
@@ -29,8 +30,8 @@ import { useMemoContextMenu } from "./useMemoContextMenu";
 
 /**
  * The memo's action menu, grouped by what each action does to the card:
- * write on it (Edit, the task action), place it (Pin, Archive), reach it beyond
- * the feed (Open its page, Copy its link or content), then Delete last.
+ * write on it (Edit, the task action), place it (Pin, Archive, Move to folder), reach it
+ * beyond the feed (Open its page, Copy its link or content), then Delete last.
  * A memo's Space is changed in the editor, not here. An archived memo offers
  * only Restore and Delete, and a viewer only Open and Copy.
  */
@@ -171,6 +172,11 @@ const MemoActionMenu = (props: MemoActionMenuProps) => {
             <Menu.Item onClick={handleToggleMemoStatusClick} icon={<ArchiveIcon />} disabled={unreachable}>
               {t("common.archive")}
             </Menu.Item>
+            {props.onMoveToFolder && (
+              <Menu.Item onClick={props.onMoveToFolder} icon={<FolderInputIcon />} disabled={unreachable}>
+                {t("folder.move-memo")}
+              </Menu.Item>
+            )}
           </>
         )}
 

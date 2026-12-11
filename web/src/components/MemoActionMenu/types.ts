@@ -7,4 +7,6 @@ export interface MemoActionMenuProps {
   parentPage?: string;
   readonly?: boolean;
   onEdit?: () => void;
+  /** Offers "Move to folder" on a top-level memo; only its author can file it. */
+  onMoveToFolder?: () => void;
 }

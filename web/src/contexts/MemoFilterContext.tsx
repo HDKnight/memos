@@ -198,6 +198,11 @@ export function useMemoFilterContext() {
   return context;
 }
 
+/** The filter context where one exists; null outside a provider, as on a shared memo or in a test. */
+export function useOptionalMemoFilterContext(): MemoFilterContextValue | null {
+  return useContext(MemoFilterContext);
+}
+
 // Alias for backwards compatibility during migration
 export const useMemoFilter = useMemoFilterContext;
 

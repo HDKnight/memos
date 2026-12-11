@@ -26,6 +26,7 @@ interface UseMemoSaveOptions {
   /** The parent's Space, where a comment shared with a Space is filed. */
   parentSpace?: string;
   defaultSpace?: string;
+  defaultFolder?: string;
   defaultVisibility?: Visibility;
   defaultCreateTime?: Date;
   discardDraft: () => void;
@@ -44,6 +45,7 @@ export function useMemoSave({
   parentMemoName,
   parentSpace,
   defaultSpace,
+  defaultFolder,
   defaultVisibility,
   defaultCreateTime,
   discardDraft,
@@ -170,6 +172,10 @@ export function useMemoSave({
       if (!memoName && defaultVisibility) {
         dispatch(actions.setMetadata({ visibility: defaultVisibility }));
       }
+      // The next memo goes into the folder the list shows, as this one started.
+      if (!memoName && !parentMemoName && defaultFolder) {
+        dispatch(actions.setMetadata({ folder: defaultFolder }));
+      }
       // Reset creates a fresh editor state, so restore calendar-derived values
       // for the next memo created without remounting this composer.
       if (!memoName && defaultCreateTime) {
@@ -214,6 +220,7 @@ export function useMemoSave({
     actions,
     createMemo,
     defaultCreateTime,
+    defaultFolder,
     defaultSpace,
     defaultVisibility,
     discardDraft,

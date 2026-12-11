@@ -26,7 +26,8 @@ const Home = () => {
   const { filters } = useMemoFilterContext();
   const { memoFilter: contextFilter, selectedSpaceName, creatorUsername } = useSpaceContext();
   const defaultCreateTime = useMemo(() => deriveDefaultCreateTimeFromFilters(filters), [filters]);
-  const hasFolderFilter = filters.some((filter) => filter.factor === "folder");
+  const folderFilter = filters.find((filter) => filter.factor === "folder")?.value;
+  const hasFolderFilter = folderFilter !== undefined;
 
   const memoFilter = useMemoFilters({
     includeMemoViews: true,
@@ -92,7 +93,8 @@ const Home = () => {
             return (
               <MemoEditor
                 // Each Space keeps its own timeline draft; the editor restarts when the Space changes.
-                draft={{ scope: "home", space: selectedSpaceName, createTime: defaultCreateTime }}
+                // The folder filter only survives in its own place, so the open folder is always this place's.
+                draft={{ scope: "home", space: selectedSpaceName, folder: folderFilter || undefined, createTime: defaultCreateTime }}
                 autoFocus={claimHomeAutoFocus}
                 className={useGrid ? undefined : "mb-2"}
                 placeholder={t("editor.any-thoughts")}

@@ -31,7 +31,7 @@ import {
 import { useEditorViewMode } from "./hooks/useEditorViewMode";
 import { useElementWidthAtLeast } from "./hooks/useElementWidthAtLeast";
 import { useTagSuggestions } from "./hooks/useTagSuggestions";
-import { canChooseSpaceFor } from "./initialState";
+import { canChooseSpaceFor, defaultFolderFor } from "./initialState";
 import { cacheService, errorService, transcriptionService } from "./services";
 import { useEditorContext, useEditorSelector } from "./state";
 import { EditorToolbar } from "./Toolbar";
@@ -60,6 +60,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
   parentSpace,
   suggestions = [],
   defaultSpace,
+  defaultFolder,
   defaultVisibility,
   autoFocus,
   onFocusModeExit,
@@ -115,6 +116,8 @@ export const EditSession: React.FC<EditSessionProps> = ({
 
   const { isInitialized } = useMemoInit({ editorRef, draftKey, autoFocus, mode: editorMode });
   const isComment = Boolean(parentMemoName || memo?.parent);
+  // Folders outside a Space are their creator's own, so only the author files a memo; a comment lives under its parent.
+  const canChooseFolder = !isComment && (!memo || memo.creator === currentUser?.name);
   const contextualSuggestions = memo || parentMemoName ? [] : suggestions;
   const canSuggestTags = Boolean(currentUser && !isComment && isInitialized && profile.aiFeatures?.tagSuggestions);
   const requestTags = useTagSuggestions();
@@ -192,6 +195,18 @@ export const EditSession: React.FC<EditSessionProps> = ({
       }),
     );
   }, [defaultCreateTime, memo, isInitialized, actions, dispatch]);
+
+  // A new memo follows the folder the list shows, as it follows the calendar's day. A folder
+  // the user chose in the ＋ menu stays; one the previous list put there is replaced.
+  const followedFolderRef = useRef(defaultFolder);
+  useEffect(() => {
+    if (memo || parentMemoName || followedFolderRef.current === defaultFolder) return;
+    const previous = followedFolderRef.current;
+    followedFolderRef.current = defaultFolder;
+    const { folder: current, space: draftSpace } = getState().metadata;
+    if (current !== undefined && current !== previous) return;
+    dispatch(actions.setMetadata({ folder: defaultFolderFor({ defaultFolder, defaultSpace, draftSpace }) }));
+  }, [defaultFolder, defaultSpace, memo, parentMemoName, actions, dispatch, getState]);
 
   const insertTranscribedText = useCallback((text: string) => editorRef.current?.insertMarkdown(text), []);
 
@@ -371,6 +386,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
     parentMemoName,
     parentSpace,
     defaultSpace,
+    defaultFolder,
     defaultVisibility,
     defaultCreateTime,
     discardDraft,
@@ -469,6 +485,8 @@ export const EditSession: React.FC<EditSessionProps> = ({
             transcriptionDisabled={isSaving || audioRecorder.isBusy || isTranscribingAudio}
             onEditDrawing={drawing.openExisting}
             openingDrawing={drawing.opening}
+            folderSpace={editorSpace}
+            canChooseFolder={canChooseFolder}
           />
           {!isComment && isInitialized && (contextualSuggestions.length > 0 || canSuggestTags) && (
             <EditorSuggestions onRetry={suggestTags} suggestions={contextualSuggestions} controllerRef={editorRef} space={editorSpace} />
@@ -480,6 +498,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
             parentMemoName={parentMemoName}
             space={editorSpace}
             canChooseSpace={canChooseSpace}
+            canChooseFolder={canChooseFolder}
             defaultVisibility={defaultVisibility}
             onAudioRecorderClick={handleAudioRecorderClick}
             viewToggles={viewToggles}

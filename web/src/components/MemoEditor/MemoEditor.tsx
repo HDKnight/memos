@@ -61,6 +61,11 @@ export interface MemoDraftSeed {
   scope?: string;
   /** Fixes the new memo's Space; the Space chooser is then off, and the memo starts shared with the Space's members. */
   space?: string;
+  /**
+   * The folder the host's list shows, in the place the memo is written: a new memo starts
+   * there, unless its restored draft chose one. Followed live while the draft is open.
+   */
+  folder?: string;
   /** Seeds the location once; a restored draft wins. */
   location?: Location;
   /**
@@ -188,6 +193,7 @@ const MemoEditorDraft = ({ draft, ...editing }: MemoEditorDraftProps) => {
           key={draftKeyFor(identity)}
           identity={identity}
           defaultSpace={draft.space}
+          defaultFolder={draft.folder}
           defaultLocation={draft.location}
           defaultCreateTime={draft.createTime}
           {...editing}
@@ -210,6 +216,7 @@ interface EditingSessionProps extends MemoEditingProps {
   /** The parent of a new comment, when a query holds it. */
   parentMemo?: Pick<Memo, "visibility" | "space">;
   defaultSpace?: string;
+  defaultFolder?: string;
   defaultLocation?: Location;
   defaultCreateTime?: Date;
 }
@@ -236,6 +243,7 @@ const EditingSessionBody = ({
   parentMemoName,
   parentMemo,
   defaultSpace,
+  defaultFolder,
   defaultLocation,
   defaultCreateTime,
   draftKey,
@@ -261,6 +269,8 @@ const EditingSessionBody = ({
       defaultCreateTime,
       defaultLocation,
       canChooseSpace: canChooseSpaceFor({ memo, currentUser, parentMemoName, defaultSpace }),
+      canChooseFolder: !memo && !parentMemoName,
+      defaultFolder,
     });
   });
   const EditSession = loadedEditSession ?? LazyEditSession;
@@ -271,6 +281,7 @@ const EditingSessionBody = ({
         parentMemoName={parentMemoName}
         parentSpace={parentMemo?.space}
         defaultSpace={defaultSpace}
+        defaultFolder={defaultFolder}
         defaultVisibility={defaultVisibility}
         defaultCreateTime={defaultCreateTime}
         draftKey={draftKey}

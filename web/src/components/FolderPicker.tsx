@@ -1,6 +1,7 @@
-import { Button, Dialog } from "@usememos/ui";
+import { Button, Dialog, Spinner } from "@usememos/ui";
 import { CheckIcon, FolderIcon, type LucideIcon, MinusIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useFolders } from "@/hooks/useFolderQueries";
 import { buildFolderTree, type FolderNode } from "@/lib/folder-tree";
 import { cn } from "@/lib/utils";
 import type { Folder } from "@/types/proto/api/folder_service_pb";
@@ -84,12 +85,23 @@ interface FolderPickerDialogProps {
   /** Moving a folder offers the top level as its root; moving a memo offers no folder. */
   purpose: "move-folder" | "move-memo";
   folders: readonly Folder[];
+  /** The folder list is still loading, or could not be loaded; nothing can be chosen then. */
+  status?: "loading" | "error";
   value?: string;
   isDisabled?: (folder: Folder) => boolean;
   onConfirm: (name: string | undefined) => void | Promise<void>;
 }
 
-export const FolderPickerDialog = ({ open, onOpenChange, purpose, folders, value, isDisabled, onConfirm }: FolderPickerDialogProps) => {
+export const FolderPickerDialog = ({
+  open,
+  onOpenChange,
+  purpose,
+  folders,
+  status,
+  value,
+  isDisabled,
+  onConfirm,
+}: FolderPickerDialogProps) => {
   const t = useTranslate();
   const [selected, setSelected] = useState<string | undefined>(value);
   const [pending, setPending] = useState(false);
@@ -119,7 +131,19 @@ export const FolderPickerDialog = ({ open, onOpenChange, purpose, folders, value
       <Dialog.Popup closeLabel={t("common.close")} className="w-[min(32rem,calc(100vw-2rem))]">
         <div className="flex flex-col gap-4">
           <Dialog.Title>{title}</Dialog.Title>
-          <FolderPicker folders={folders} value={selected} rootLabel={rootLabel} isDisabled={isDisabled} onSelect={setSelected} />
+          {status === "loading" ? (
+            <div className="flex h-8 items-center gap-2 px-2 mu-body text-mu-text-secondary">
+              <Spinner label={t("folder.loading")} />
+              <span>{t("folder.loading")}</span>
+            </div>
+          ) : status === "error" ? (
+            <p className="px-2 mu-body text-mu-text-secondary">{t("folder.load-error")}</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <FolderPicker folders={folders} value={selected} rootLabel={rootLabel} isDisabled={isDisabled} onSelect={setSelected} />
+              {folders.length === 0 && <p className="px-2 mu-caption text-mu-text-secondary">{t("folder.empty")}</p>}
+            </div>
+          )}
           <Dialog.Footer>
             <Button type="button" variant="ghost" disabled={pending} onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
@@ -128,7 +152,7 @@ export const FolderPickerDialog = ({ open, onOpenChange, purpose, folders, value
               variant="primary"
               loading={pending}
               loadingLabel={t("common.save")}
-              disabled={selected === value}
+              disabled={selected === value || status !== undefined}
               onClick={handleConfirm}
             >
               {t("common.save")}
@@ -137,5 +161,32 @@ export const FolderPickerDialog = ({ open, onOpenChange, purpose, folders, value
         </div>
       </Dialog.Popup>
     </Dialog.Root>
+  );
+};
+
+const NO_FOLDERS: Folder[] = [];
+
+interface MemoFolderDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** The memo's Space, whose folders are offered; without one, the author's personal folders. */
+  space?: string;
+  value?: string;
+  onConfirm: (name: string | undefined) => void | Promise<void>;
+}
+
+/** Files a memo in one of the folders of its place, or in none. The folders load when the dialog opens. */
+export const MemoFolderDialog = ({ open, onOpenChange, space, value, onConfirm }: MemoFolderDialogProps) => {
+  const { data: folders = NO_FOLDERS, isPending, isError } = useFolders(space, { enabled: open });
+  return (
+    <FolderPickerDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      purpose="move-memo"
+      folders={folders}
+      status={isError ? "error" : isPending ? "loading" : undefined}
+      value={value}
+      onConfirm={onConfirm}
+    />
   );
 };

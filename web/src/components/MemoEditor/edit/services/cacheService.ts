@@ -18,6 +18,8 @@ export interface EditorDraft {
   content: string;
   attachments: Attachment[];
   space?: string;
+  /** Undefined for drafts written before folders; null remembers that the draft is in no folder. */
+  folder?: string | null;
   visibility?: Visibility;
   /** Undefined for legacy drafts; null explicitly remembers a removed location. */
   location?: Location | null;
@@ -37,6 +39,7 @@ function deserializeDraft(raw: string): EditorDraft {
       attachments?: unknown;
       location?: unknown;
       space?: unknown;
+      folder?: unknown;
       visibility?: unknown;
       baseUpdateTime?: unknown;
     };
@@ -69,6 +72,12 @@ function deserializeDraft(raw: string): EditorDraft {
         }
       }
       const space = typeof parsed.space === "string" && parsed.space.startsWith("spaces/") ? parsed.space : undefined;
+      const folder =
+        parsed.folder === null
+          ? null
+          : typeof parsed.folder === "string" && parsed.folder.startsWith("folders/")
+            ? parsed.folder
+            : undefined;
       const visibility = [Visibility.PRIVATE, Visibility.PROTECTED, Visibility.PUBLIC, Visibility.SPACE].includes(
         parsed.visibility as Visibility,
       )
@@ -80,6 +89,7 @@ function deserializeDraft(raw: string): EditorDraft {
         attachments,
         ...(location !== undefined ? { location } : {}),
         space,
+        ...(folder !== undefined ? { folder } : {}),
         visibility,
         ...(baseUpdateTime !== undefined ? { baseUpdateTime } : {}),
       };
@@ -91,13 +101,14 @@ function deserializeDraft(raw: string): EditorDraft {
   return { content: raw, attachments: [] };
 }
 
-function serializeDraft({ content, attachments, location, space, visibility, baseUpdateTime }: EditorDraft): string {
+function serializeDraft({ content, attachments, location, space, folder, visibility, baseUpdateTime }: EditorDraft): string {
   return JSON.stringify({
     kind: STRUCTURED_CACHE_ENTRY_KIND,
     version: STRUCTURED_CACHE_ENTRY_VERSION,
     baseUpdateTime,
     location: location ? toJson(LocationSchema, location) : null,
     space,
+    folder,
     visibility,
     content,
     attachments: attachments.map((attachment) => toJson(AttachmentSchema, attachment)),

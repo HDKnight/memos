@@ -4,6 +4,7 @@ import { getEditorBacklinkRelations, getEditorReferenceRelations } from "@/compo
 import { extractManagedAttachmentUIDs } from "@/utils/managed-attachment";
 import { useEditorContext, useEditorSelector } from "../state";
 import type { EditorMetadataProps } from "../types";
+import { EditorFolderRow } from "./EditorFolderRow";
 
 export const EditorMetadata: FC<EditorMetadataProps> = ({
   memoName,
@@ -15,12 +16,15 @@ export const EditorMetadata: FC<EditorMetadataProps> = ({
   transcriptionDisabled,
   onEditDrawing,
   openingDrawing,
+  folderSpace,
+  canChooseFolder,
 }) => {
   const { actions, dispatch } = useEditorContext();
   const attachments = useEditorSelector((s) => s.metadata.attachments);
   const localFiles = useEditorSelector((s) => s.localFiles);
   const relations = useEditorSelector((s) => s.metadata.relations);
   const location = useEditorSelector((s) => s.metadata.location);
+  const folder = useEditorSelector((s) => s.metadata.folder);
   const attachmentOrder = useEditorSelector((s) => s.attachmentOrder);
   const content = useEditorSelector((s) => s.content);
   const placementActionsDisabled = useEditorSelector(
@@ -30,9 +34,9 @@ export const EditorMetadata: FC<EditorMetadataProps> = ({
 
   const hasLinks =
     getEditorReferenceRelations(relations, memoName).length > 0 || getEditorBacklinkRelations(relations, memoName).length > 0;
-  // Links and the place follow the attachments in the same list, so the draft reads as one quiet list under the gallery.
+  // Links, the place and the folder follow the attachments in the same list, so the draft reads as one quiet list under the gallery.
   const trailingRows =
-    hasLinks || location ? (
+    hasLinks || location || folder ? (
       <>
         {hasLinks && (
           <RelationListEditor
@@ -42,6 +46,13 @@ export const EditorMetadata: FC<EditorMetadataProps> = ({
           />
         )}
         {location && <LocationDisplayEditor location={location} onRemove={() => dispatch(actions.setMetadata({ location: undefined }))} />}
+        {folder && (
+          <EditorFolderRow
+            folder={folder}
+            space={folderSpace}
+            onRemove={canChooseFolder ? () => dispatch(actions.setMetadata({ folder: undefined })) : undefined}
+          />
+        )}
       </>
     ) : undefined;
 

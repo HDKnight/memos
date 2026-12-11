@@ -31,6 +31,8 @@ export interface EditSessionProps {
   suggestions?: readonly MemoSuggestion[];
   /** Assigns a newly created top-level memo to this Space. Ignored for edits and comments. */
   defaultSpace?: string;
+  /** The folder a new top-level memo starts in, and returns to after each save; see `defaultFolderFor`. Followed live. */
+  defaultFolder?: string;
   /** The audience a new memo or comment starts with, and returns to after each save; see `defaultVisibilityFor`. */
   defaultVisibility?: Visibility;
   /** A callback can decide whether focus is still appropriate after draft restoration. */
@@ -97,6 +99,8 @@ export interface EditorToolbarProps {
   space?: string;
   /** Only unscoped, new top-level memos can choose a destination. */
   canChooseSpace?: boolean;
+  /** Whether the ＋ menu offers filing the memo in one of `space`'s folders; comments are never filed. */
+  canChooseFolder?: boolean;
   /** The audience the draft started with: a new memo placed in a Space leaves it for the Space's members, and returns to it. */
   defaultVisibility?: Visibility;
   onAudioRecorderClick: () => void;
@@ -120,6 +124,10 @@ export interface EditorMetadataProps {
   onEditDrawing?: (source: DrawingSource) => void;
   /** The attachment row whose drawing is being opened. */
   openingDrawing?: string;
+  /** The Space whose folders the draft's folder is named from; undefined for personal folders. */
+  folderSpace?: string;
+  /** Whether the draft's folder row offers to remove it. */
+  canChooseFolder?: boolean;
 }
 
 export interface AudioRecorderPanelProps {
@@ -157,6 +165,16 @@ export interface InsertMenuProps {
   contentLocked?: boolean;
   onInsertImages: (files: File[]) => void;
   onDrawingClick?: () => void;
+  /** Files the memo in a folder of this place; absent where a memo cannot be filed. */
+  folder?: EditorFolderControl;
+}
+
+/** The ＋ menu's "Move to folder": the draft's folder among the folders of its place. */
+export interface EditorFolderControl {
+  value?: string;
+  /** The Space whose folders are offered; undefined for the author's personal folders. */
+  space?: string;
+  onChange: (folder?: string) => void;
 }
 
 export interface AudienceMenuProps {

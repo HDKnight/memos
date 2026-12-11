@@ -41,7 +41,7 @@ Code blocks use lazy-loaded `@pierre/highlights` tokens as editor decorations, w
 
 ### State
 
-A reducer (`edit/state/reducer.ts`) drives an external store; consumers subscribe to one slice via `useEditorSelector`, so typing re-renders only what reads `content`. `state.content` is the document as Markdown and the single source of truth. UI flags (focus mode, loading, pending inline images), metadata (visibility, Space, attachments, relations, location), timestamps, local files awaiting upload, the shared order of saved attachments and new files (`attachmentOrder`) and accepted suggestions live beside it.
+A reducer (`edit/state/reducer.ts`) drives an external store; consumers subscribe to one slice via `useEditorSelector`, so typing re-renders only what reads `content`. `state.content` is the document as Markdown and the single source of truth. UI flags (focus mode, loading, pending inline images), metadata (visibility, Space, folder, attachments, relations, location), timestamps, local files awaiting upload, the shared order of saved attachments and new files (`attachmentOrder`) and accepted suggestions live beside it.
 
 ### The editor contract
 
@@ -113,6 +113,12 @@ The session's code is a chunk of its own, loaded when a memo is first edited or 
 
 A new draft starts with the audience of where it is written (`defaultVisibilityFor` in `edit/initialState.ts`), and returns to it after each save: a memo composed into a Space is for the Space's members, a comment takes its parent's audience, and anything else takes the author's default. Choosing a Space in a new memo's menu moves an untouched audience to the Space's members, and leaving the Space moves it back. A comment that takes the Space audience is saved in its parent's Space; the parent is read from whatever query holds it, so a comment whose parent is not loaded starts from the author's default. A restored draft keeps its own audience. An edit that changes the Space sends `space` and `visibility` together so the server validates the move as one transition.
 
+### Folder
+
+A top-level memo can be filed in one folder of its place: a folder of its Space, or one of the author's personal folders outside every Space. The ＋ menu's **Move to folder** opens `MemoFolderDialog` (`components/FolderPicker.tsx`) over the place's folders, loaded on first use; it writes nothing into the text, so previewing leaves it available. The chosen folder (`metadata.folder`) is a row in the draft's metadata list after the links and place, read as its path (`A / B`), or as "Folder" until the list holds it, and removable there. Comments are never filed, and only the memo's author files an edit, since personal folders are the creator's own.
+
+A folder belongs to one Space, so changing the draft's Space drops its folder in the reducer, as the server does when an update moves a memo without naming a folder. A save sends `folder` in the update mask when it changed, the empty name clearing it; a Space move that also chose a new folder sends both. A host's draft seed `folder` is the folder its list shows (Home and the global composer pass the active `folder` filter, which only survives in its own place): a new memo starts there, unless its restored draft chose one or was placed in another Space (`defaultFolderFor`), and returns to it after each save. The session follows the list live: a folder the previous list put on the draft is replaced, one chosen in the ＋ menu stays. Drafts remember the folder, `null` for none; an edit draft written before folders keeps the memo's folder.
+
 ## Directory structure
 
 ```
@@ -141,4 +147,5 @@ MemoEditor/
 - `tests/use-memo-init.test.tsx`, `tests/draft-key.test.ts`, `tests/use-auto-save.test.tsx`, `tests/edit-draft.test.tsx`: drafts and keys.
 - `tests/memo-save-queue.test.ts`: a save that goes to the outbox with its files.
 - `tests/editor-view-mode.test.tsx`, `tests/editor-view-mode-switch.test.tsx`, `tests/editor-content-view-mode.test.tsx`, `tests/editor-scroll-sync.test.ts`, `tests/focus-frame-class.test.ts`: the composer view modes, the switch and its narrow menu, pane layout and focus hand-off, scroll sync and the widened focus frame; `tests/memo-editor-source-mode.test.tsx` covers the preview shortcut in a mounted session.
+- `tests/memo-editor-folder.test.ts`, `tests/folder-picker.test.tsx`: the folder in state, saves, drafts and defaults, and its picker.
 - `tests/use-memo-save.test.tsx`, `tests/memo-editor-*.test.ts*`: the session and its save path. Tests that mount the session call `await preloadMemoEditing()` first so it renders without suspending.

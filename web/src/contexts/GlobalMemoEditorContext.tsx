@@ -5,6 +5,7 @@ import { getSidebarRouteKind } from "@/components/AppSidebar/routes";
 import { MemoEditor, preloadMemoEditing } from "@/components/MemoEditor";
 import { useAppSidebar } from "@/contexts/AppSidebarContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useOptionalMemoFilterContext } from "@/contexts/MemoFilterContext";
 import { useSpaceContext } from "@/contexts/SpaceContext";
 import useCurrentUser from "@/hooks/useCurrentUser";
 import useMediaQuery from "@/hooks/useMediaQuery";
@@ -43,6 +44,7 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
   const currentUserName = useCurrentUser()?.name;
   const suggestions = useMemoSuggestions();
   const { selectedSpaceName, isSpaceReady } = useSpaceContext();
+  const folderFilter = useOptionalMemoFilterContext()?.filters.find((filter) => filter.factor === "folder")?.value || undefined;
   const { isUserSettingsInitialized } = useAuth();
   const desktop = useMediaQuery("md");
   const [initialHome] = useState(() => ({ location, user: currentUserName, space: selectedSpaceName }));
@@ -53,8 +55,8 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
   const { setMobileOpen, setQuickFindOpen } = useAppSidebar();
   // One snapshot taken when the composer opens: keyed by the user who opened it, so
   // signing out closes the composer in the same render and a different user signing
-  // in cannot resurrect it, and pinned to the Space that was selected at that moment.
-  const [opened, setOpened] = useState<{ user: string; space?: string }>();
+  // in cannot resurrect it, and pinned to the Space and folder that were selected at that moment.
+  const [opened, setOpened] = useState<{ user: string; space?: string; folder?: string }>();
   // Only ever read from event handlers, so a ref keeps each save from
   // re-rendering the provider and the whole editor tree it hosts.
   const isSavingRef = useRef(false);
@@ -109,8 +111,8 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
 
     // The dialog opens at once; the editor fills it as soon as its code is here.
     preloadMemoEditing();
-    setOpened({ user: currentUserName, space: selectedSpaceName });
-  }, [canOpen, selectedSpaceName, currentUserName, setMobileOpen, setQuickFindOpen]);
+    setOpened({ user: currentUserName, space: selectedSpaceName, folder: folderFilter });
+  }, [canOpen, selectedSpaceName, folderFilter, currentUserName, setMobileOpen, setQuickFindOpen]);
 
   useEffect(() => {
     // RootLayout remains mounted when a public instance moves from Home to
@@ -144,7 +146,9 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
             return;
           }
           if (open) {
-            setOpened((previous) => (currentUserName ? { user: currentUserName, space: previous?.space } : undefined));
+            setOpened((previous) =>
+              currentUserName ? { user: currentUserName, space: previous?.space, folder: previous?.folder } : undefined,
+            );
           } else {
             closeEditor();
           }
@@ -162,7 +166,7 @@ export function GlobalMemoEditorProvider({ children }: { children: ReactNode }) 
               <DialogPrimitive.Title className="mu-visually-hidden">{t("editor.new-memo")}</DialogPrimitive.Title>
               <MemoEditor
                 autoFocus
-                draft={{ scope: "global", space: opened?.space }}
+                draft={{ scope: "global", space: opened?.space, folder: opened?.folder }}
                 suggestions={suggestions}
                 placeholder={t("editor.any-thoughts")}
                 onConfirm={closeEditor}

@@ -33,14 +33,16 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       };
     }
 
-    case "SET_METADATA":
-      return {
-        ...state,
-        metadata: {
-          ...state.metadata,
-          ...action.payload,
-        },
-      };
+    case "SET_METADATA": {
+      const metadata = { ...state.metadata, ...action.payload };
+      // As on the server: moving the memo to another Space takes it out of its folder,
+      // unless the same change names a folder there.
+      const movesSpace = "space" in action.payload && (action.payload.space || undefined) !== (state.metadata.space || undefined);
+      if (movesSpace && !("folder" in action.payload)) {
+        metadata.folder = undefined;
+      }
+      return { ...state, metadata };
+    }
 
     case "ADD_LOCAL_FILE":
       return {

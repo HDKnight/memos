@@ -52,6 +52,7 @@ describe("useAutoSave (store-subscribed)", () => {
       content: "hello world",
       attachments: [],
       location: null,
+      folder: null,
       space: undefined,
       visibility: Visibility.PRIVATE,
     });
@@ -71,6 +72,7 @@ describe("useAutoSave (store-subscribed)", () => {
       content: "",
       attachments: [],
       location: null,
+      folder: null,
       space: "spaces/work",
       visibility: Visibility.SPACE,
     });
@@ -81,6 +83,7 @@ describe("useAutoSave (store-subscribed)", () => {
       content: "",
       attachments: [],
       location: null,
+      folder: null,
       space: undefined,
       visibility: Visibility.PRIVATE,
     });
@@ -108,6 +111,7 @@ describe("useAutoSave (store-subscribed)", () => {
       content: "",
       attachments: [image],
       location: null,
+      folder: null,
       space: undefined,
       visibility: Visibility.PRIVATE,
     });
@@ -144,6 +148,7 @@ describe("useAutoSave (store-subscribed)", () => {
       content: "",
       attachments: [updated],
       location: null,
+      folder: null,
       space: undefined,
       visibility: Visibility.PRIVATE,
     });

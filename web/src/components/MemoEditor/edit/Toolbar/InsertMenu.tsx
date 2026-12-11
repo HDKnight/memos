@@ -1,7 +1,19 @@
 import { Button, Menu, Spinner, Tooltip } from "@usememos/ui";
 import { uniqBy } from "lodash-es";
-import { CodeXmlIcon, ImageIcon, LinkIcon, MapPinIcon, Maximize2Icon, MicIcon, PaletteIcon, PaperclipIcon, PlusIcon } from "lucide-react";
+import {
+  CodeXmlIcon,
+  FolderInputIcon,
+  ImageIcon,
+  LinkIcon,
+  MapPinIcon,
+  Maximize2Icon,
+  MicIcon,
+  PaletteIcon,
+  PaperclipIcon,
+  PlusIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MemoFolderDialog } from "@/components/FolderPicker";
 import { LinkMemoDialog, LocationDialog } from "@/components/MemoMetadata";
 import type { MapPoint } from "@/components/map/types";
 import { useReverseGeocoding } from "@/components/map/useReverseGeocoding";
@@ -21,6 +33,9 @@ const InsertMenu = (props: InsertMenuProps) => {
 
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  // Mounted on first use, so a composer loads no folders until the user files a memo.
+  const [folderDialogMounted, setFolderDialogMounted] = useState(false);
   const inlineImageInputRef = useRef<HTMLInputElement>(null);
 
   const { fileInputRef, selectingFlag, handleFileInputChange, handleUploadClick } = useFileUpload((newFiles: LocalFile[]) => {
@@ -158,6 +173,21 @@ const InsertMenu = (props: InsertMenuProps) => {
     },
     { key: "link", label: t("editor.insert-menu.link-memo"), icon: LinkIcon, onClick: handleOpenLinkDialog, disabled: false },
     { key: "location", label: t("editor.insert-menu.add-location"), icon: MapPinIcon, onClick: handleLocationClick, disabled: false },
+    // Filing the memo writes nothing into the text, so previewing leaves it available.
+    ...(props.folder
+      ? [
+          {
+            key: "folder",
+            label: t("folder.move-memo"),
+            icon: FolderInputIcon,
+            onClick: () => {
+              setFolderDialogMounted(true);
+              setFolderDialogOpen(true);
+            },
+            disabled: false,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -245,6 +275,19 @@ const InsertMenu = (props: InsertMenuProps) => {
         onCancel={handleLocationCancel}
         onConfirm={handleLocationConfirm}
       />
+
+      {props.folder && folderDialogMounted && (
+        <MemoFolderDialog
+          open={folderDialogOpen}
+          onOpenChange={setFolderDialogOpen}
+          space={props.folder.space}
+          value={props.folder.value}
+          onConfirm={(folder) => {
+            props.folder?.onChange(folder);
+            setFolderDialogOpen(false);
+          }}
+        />
+      )}
     </>
   );
 };

@@ -59,6 +59,10 @@ function buildUpdateMask(
     patch.space = state.metadata.space ?? "";
     patch.visibility = state.metadata.visibility;
   }
+  if ((state.metadata.folder || undefined) !== (prevMemo.folder || undefined)) {
+    mask.add("folder");
+    patch.folder = state.metadata.folder ?? "";
+  }
   if (!isEqual(allAttachments, prevMemo.attachments)) {
     mask.add("attachments");
     patch.attachments = toAttachmentReferences(allAttachments);
@@ -245,6 +249,8 @@ export const memoService = {
           ? options.parentSpace
           : undefined
         : (options.space ?? state.metadata.space),
+      // A comment lives under its parent and is never filed on its own.
+      folder: options.parentMemoName ? undefined : state.metadata.folder,
     });
 
     const memo = await operations.createMemo(memoData, options.parentMemoName, queuedFiles);
@@ -262,6 +268,7 @@ export const memoService = {
       metadata: {
         visibility: memo.visibility,
         space: memo.space || undefined,
+        folder: memo.folder || undefined,
         attachments: memo.attachments,
         relations: memo.relations,
         location: memo.location,
