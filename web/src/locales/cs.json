@@ -1458,7 +1458,8 @@
     "loading": "Loading folders",
     "load-error": "Couldn't load folders",
     "folder": "Folder",
-    "remove-from": "Remove from folder"
+    "remove-from": "Remove from folder",
+    "invalid-parent": "Can't move the folder there"
   },
   "space": {
     "icon": {

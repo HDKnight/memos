@@ -1,6 +1,6 @@
 import { Badge, Button, buttonClasses, Popover, Tooltip } from "@usememos/ui";
 import { CircleAlertIcon, CloudOffIcon, CloudUploadIcon, PencilLineIcon, RotateCwIcon, SmilePlusIcon, Trash2Icon } from "lucide-react";
-import { useState } from "react";
+import { type DragEvent, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import OutboxDiscardDialog from "@/components/OutboxDiscardDialog";
 import RelativeTime from "@/components/RelativeTime";
@@ -8,6 +8,7 @@ import { useNewMemo } from "@/contexts/NewMemoContext";
 import { useOutboxActions, useShowsAsWaiting } from "@/hooks/useOutbox";
 import { useReachability } from "@/hooks/useReachability";
 import i18n from "@/i18n";
+import { endMemoDrag, startMemoDrag } from "@/lib/memo-drag";
 import type { OutboxItem } from "@/lib/offline/outbox";
 import { canRetryUnchanged } from "@/lib/offline/outbox-drain";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { ReactionSelector } from "../../MemoReactionListView";
 import UserAvatar from "../../UserAvatar";
 import VisibilityIcon from "../../VisibilityIcon";
 import { MEMO_TIME_CONTROL_CLASSES } from "../constants";
+import { useMoveMemoToFolder } from "../hooks/useMoveMemoToFolder";
 import { useMemoViewContext, useMemoViewDerived } from "../MemoViewContext";
 import { createMemoNavigationState, isMemoDetailPath } from "../navigation";
 import type { MemoHeaderProps } from "../types";
@@ -64,6 +66,21 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, timeDisplay = "relativ
   const spaceMetadata = showSpace && memo.space ? <MemoSpaceBadge spaceName={memo.space} /> : null;
   const showsCreator = Boolean(showCreator && creator);
   const isNew = memo.name === newMemoName;
+  // A comment lives under its parent; a memo is filed by its author, or by an admin among a Space's folders.
+  const canFile = !readonly && !isArchived && !memo.parent && canFileMemoIn(memo, memo.space || undefined, currentUser);
+  const moveMemoToFolder = useMoveMemoToFolder(memo.name);
+  // The permalink doubles as the handle for dragging the memo onto a sidebar folder.
+  const handleTimeDragStart =
+    canFile && !pending
+      ? (event: DragEvent<HTMLAnchorElement>) =>
+          startMemoDrag(event, {
+            name: memo.name,
+            creator: memo.creator,
+            space: memo.space || undefined,
+            folder: memo.folder || undefined,
+            fileInto: moveMemoToFolder,
+          })
+      : undefined;
 
   // While the card edits in place, the session's timestamp row is the header: the body
   // hands it the identity (`CreatorDisplay`) to lead with, and the time, visibility and
@@ -86,6 +103,7 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, timeDisplay = "relativ
             memoName={memo.name}
             parentPage={parentPage}
             isCurrentPage={isMemoDetailPath(location.pathname, memo.name)}
+            onDragStart={handleTimeDragStart}
           />
           {spaceMetadata}
           {memo.folder && !memo.parent && <MemoFolderBadge memo={memo} />}
@@ -102,6 +120,7 @@ const MemoHeader: React.FC<MemoHeaderProps> = ({ cardRef, timeDisplay = "relativ
           showVisibility={Boolean(showVisibility)}
           parentPage={parentPage}
           readonly={readonly}
+          canFile={canFile}
           onEdit={openEditor}
         />
       )}
@@ -115,17 +134,16 @@ interface SavedActionsProps {
   showVisibility: boolean;
   parentPage: string;
   readonly: boolean;
+  canFile: boolean;
   onEdit: () => void;
 }
 
 /** The trailing actions of a memo the server has: react, see its audience, and the action menu. */
-const SavedActions = ({ cardRef, showReactions, showVisibility, parentPage, readonly, onEdit }: SavedActionsProps) => {
+const SavedActions = ({ cardRef, showReactions, showVisibility, parentPage, readonly, canFile, onEdit }: SavedActionsProps) => {
   const t = useTranslate();
-  const { memo, currentUser, isArchived } = useMemoViewContext();
+  const { memo } = useMemoViewContext();
   const visibilityOption = getVisibilityOption(memo.visibility);
   const unreachable = useReachability() === "unreachable";
-  // A comment lives under its parent; a memo is filed by its author, or by an admin among a Space's folders.
-  const canFile = !readonly && !isArchived && !memo.parent && canFileMemoIn(memo, memo.space || undefined, currentUser);
   const [folderDialogOpen, setFolderDialogOpen] = useState(false);
   // Mounted on first use, so a feed of cards loads no folders until one is filed.
   const [folderDialogMounted, setFolderDialogMounted] = useState(false);
@@ -331,10 +349,12 @@ interface TimeDisplayProps {
   parentPage: string;
   /** On the memo's own page the permalink would lead nowhere, so the time is plain text. */
   isCurrentPage: boolean;
+  /** Set when the memo can be dragged onto a folder. */
+  onDragStart?: (event: DragEvent<HTMLAnchorElement>) => void;
 }
 
 /** The timestamp is the memo's permalink: a real link, so it previews its URL and opens in a new tab. */
-const TimeDisplay: React.FC<TimeDisplayProps> = ({ displayTime, timeTooltip, memoName, parentPage, isCurrentPage }) => (
+const TimeDisplay: React.FC<TimeDisplayProps> = ({ displayTime, timeTooltip, memoName, parentPage, isCurrentPage, onDragStart }) => (
   <TimeTooltip content={timeTooltip}>
     {isCurrentPage ? (
       <span className="shrink-0 whitespace-nowrap mu-caption text-mu-text-secondary select-none">{displayTime}</span>
@@ -344,6 +364,8 @@ const TimeDisplay: React.FC<TimeDisplayProps> = ({ displayTime, timeTooltip, mem
         to={`/${memoName}`}
         state={createMemoNavigationState(parentPage)}
         viewTransition
+        onDragStart={onDragStart}
+        onDragEnd={onDragStart && endMemoDrag}
       >
         {displayTime}
       </Link>

@@ -9,7 +9,9 @@ import {
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
+import type { DragEvent } from "react";
 import { useOverflowTitle } from "@/hooks";
+import { type DropZone, dropZoneAt } from "@/lib/folder-drop";
 import type { FolderNode } from "@/lib/folder-tree";
 import { cn } from "@/lib/utils";
 import type { Folder } from "@/types/proto/api/folder_service_pb";
@@ -41,15 +43,38 @@ export interface FolderRowActions {
   onDelete: (folder: Folder) => void;
 }
 
+/**
+ * Drag and drop on the rows, an enhancement over the row menu's "Move…": a folder is dragged to
+ * move or reorder it, a memo (by its permalink) to file it. The section owns the drag's state.
+ */
+export interface FolderRowDnd {
+  /** The row and zone a drop would land in right now. */
+  hover?: { folder: string; zone: DropZone };
+  /** The folder being dragged, which reads dimmed. */
+  dragging?: string;
+  onDragStart: (folder: Folder, event: DragEvent<HTMLDivElement>) => void;
+  onDragEnd: () => void;
+  /** The zone a drop at `zone` would land in, or undefined when the row does not take what is dragged. */
+  accept: (folder: Folder, zone: DropZone, event: DragEvent<HTMLDivElement>) => DropZone | undefined;
+  onHover: (target?: { folder: string; zone: DropZone }) => void;
+  onDrop: (folder: Folder, zone: DropZone, event: DragEvent<HTMLDivElement>) => void;
+}
+
 interface Props extends FolderRowActions {
   node: FolderNode;
   activeName?: string;
   /** Folders on the way to the active one; they read a step stronger so the selection's place stays visible. */
   activeAncestors: ReadonlySet<string>;
   expanded: ReadonlySet<string>;
+  dnd: FolderRowDnd;
 }
 
-const FolderTreeRow = ({ node, activeName, activeAncestors, expanded, ...actions }: Props) => {
+const zoneOf = (event: DragEvent<HTMLDivElement>): DropZone => {
+  const rect = event.currentTarget.getBoundingClientRect();
+  return dropZoneAt(event.clientY - rect.top, rect.height);
+};
+
+const FolderTreeRow = ({ node, activeName, activeAncestors, expanded, dnd, ...actions }: Props) => {
   const t = useTranslate();
   const { folder, children, depth } = node;
   const hasChildren = children.length > 0;
@@ -58,6 +83,26 @@ const FolderTreeRow = ({ node, activeName, activeAncestors, expanded, ...actions
   const state = active ? "checked" : "idle";
   const { ref: labelRef, title } = useOverflowTitle<HTMLSpanElement>(folder.title);
   const RestIcon = open ? FolderOpenIcon : FolderIcon;
+  const dropZone = dnd.hover?.folder === folder.name ? dnd.hover.zone : undefined;
+  const indent = 8 + depth * INDENT_STEP;
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    const zone = dnd.accept(folder, zoneOf(event), event);
+    if (!zone) {
+      if (dropZone) dnd.onHover(undefined);
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (zone !== dropZone) dnd.onHover({ folder: folder.name, zone });
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    const zone = dnd.accept(folder, zoneOf(event), event);
+    if (!zone) return;
+    event.preventDefault();
+    dnd.onDrop(folder, zone, event);
+  };
 
   return (
     <div className="w-full min-w-0">
@@ -67,14 +112,36 @@ const FolderTreeRow = ({ node, activeName, activeAncestors, expanded, ...actions
         aria-selected={active || undefined}
         aria-expanded={hasChildren ? open : undefined}
         {...sidebarRowStateAttributes(state)}
+        draggable
+        onDragStart={(event) => dnd.onDragStart(folder, event)}
+        onDragEnd={dnd.onDragEnd}
+        onDragOver={handleDragOver}
+        onDragLeave={(event) => {
+          if (dropZone && !event.currentTarget.contains(event.relatedTarget as Node | null)) dnd.onHover(undefined);
+        }}
+        onDrop={handleDrop}
+        data-drop-zone={dropZone}
         className={cn(
           SIDEBAR_ROW_BOX_CLASSES,
-          "group/folder pe-1",
+          "group/folder relative pe-1",
           sidebarRowStateClasses(state),
           !active && activeAncestors.has(folder.name) && "text-mu-text/75",
+          dropZone === "inside" && "bg-mu-primary/12 text-mu-text hover:bg-mu-primary/12",
+          dnd.dragging === folder.name && "opacity-50",
         )}
-        style={{ paddingInlineStart: 8 + depth * INDENT_STEP }}
+        style={{ paddingInlineStart: indent }}
       >
+        {(dropZone === "before" || dropZone === "after") && (
+          // The insertion line starts at the row's label rail, so its depth shows where the folder lands.
+          <span
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute end-1 h-0.5 rounded-full bg-mu-primary",
+              dropZone === "before" ? "-top-px" : "-bottom-px",
+            )}
+            style={{ insetInlineStart: indent }}
+          />
+        )}
         {hasChildren && (
           // The folder icon holds the slot at rest; pointing at the row swaps in the disclosure.
           <button
@@ -146,6 +213,7 @@ const FolderTreeRow = ({ node, activeName, activeAncestors, expanded, ...actions
               activeName={activeName}
               activeAncestors={activeAncestors}
               expanded={expanded}
+              dnd={dnd}
               {...actions}
             />
           ))}

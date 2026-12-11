@@ -9,12 +9,18 @@ import { useTranslate } from "@/utils/i18n";
 export const isFolderTitleConflict = (error: unknown): boolean =>
   hasConnectCode(error, Code.InvalidArgument) && error.rawMessage.includes("already uses this title");
 
+/** The server refuses a parent of another place, or the folder itself or a descendant, as an invalid argument naming the parent. */
+export const isFolderInvalidParent = (error: unknown): boolean =>
+  hasConnectCode(error, Code.InvalidArgument) && /parent|move into itself/.test(error.rawMessage);
+
 /** Toasts a failed folder change in words the user can act on. */
 export const reportFolderError = (error: unknown, t: ReturnType<typeof useTranslate>, context: string) => {
   if (hasConnectCode(error, Code.FailedPrecondition)) {
     showErrorToast(t("folder.not-empty"));
   } else if (isFolderTitleConflict(error)) {
     showErrorToast(t("folder.title-conflict"));
+  } else if (isFolderInvalidParent(error)) {
+    showErrorToast(t("folder.invalid-parent"));
   } else {
     handleError(error, showErrorToast, { context });
   }
