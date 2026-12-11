@@ -68,6 +68,10 @@ func (d *DB) ApplyMemoMutation(ctx context.Context, mutation *store.MemoMutation
 			return err
 		}
 		actorIsAdmin = snapshot.ActorIsAdmin
+	} else if mutation.MemoUpdate != nil {
+		if err := validatePostgresMemoFolderUpdate(ctx, tx, mutation.MemoUpdate); err != nil {
+			return err
+		}
 	}
 
 	var creatorID int32
@@ -222,6 +226,16 @@ func applyMemoUpdate(ctx context.Context, executor memoUpdateExecer, update *sto
 			return errors.Wrap(err, "failed to marshal memo payload")
 		}
 		appendValue("payload", string(payload))
+	}
+	if update.ClearFolder {
+		set = append(set, "folder_id = NULL")
+	} else if v := update.FolderID; v != nil {
+		appendValue("folder_id", *v)
+	} else if update.ClearSpace {
+		set = append(set, "folder_id = CASE WHEN space_id IS NULL THEN folder_id ELSE NULL END")
+	} else if v := update.SpaceID; v != nil {
+		args = append(args, *v)
+		set = append(set, "folder_id = CASE WHEN space_id = "+placeholder(len(args))+" THEN folder_id ELSE NULL END")
 	}
 	if update.ClearSpace {
 		set = append(set, "space_id = NULL")

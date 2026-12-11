@@ -32,8 +32,8 @@ func (d *DB) CreateMemo(ctx context.Context, create *store.Memo) (*store.Memo, e
 }
 
 func insertSQLiteMemo(ctx context.Context, tx dbExecutor, create *store.Memo) error {
-	fields := []string{"`uid`", "`creator_id`", "`content`", "`visibility`", "`payload`", "`space_id`"}
-	placeholder := []string{"?", "?", "?", "?", "?", "?"}
+	fields := []string{"`uid`", "`creator_id`", "`content`", "`visibility`", "`payload`", "`space_id`", "`folder_id`"}
+	placeholder := []string{"?", "?", "?", "?", "?", "?", "?"}
 	payload := "{}"
 	if create.Payload != nil {
 		payloadBytes, err := protojson.Marshal(create.Payload)
@@ -42,7 +42,7 @@ func insertSQLiteMemo(ctx context.Context, tx dbExecutor, create *store.Memo) er
 		}
 		payload = string(payloadBytes)
 	}
-	args := []any{create.UID, create.CreatorID, create.Content, create.Visibility, payload, create.SpaceID}
+	args := []any{create.UID, create.CreatorID, create.Content, create.Visibility, payload, create.SpaceID, create.FolderID}
 
 	// Add custom timestamps if provided
 	if create.CreatedTs != 0 {
@@ -69,6 +69,20 @@ func insertSQLiteMemo(ctx context.Context, tx dbExecutor, create *store.Memo) er
 }
 
 func validateSQLiteMemoCreate(ctx context.Context, tx dbExecutor, create *store.Memo) error {
+	if err := validateSQLiteMemoCreateSpace(ctx, tx, create); err != nil {
+		return err
+	}
+	if create.FolderID == nil {
+		return nil
+	}
+	folder, err := getSQLiteFolder(ctx, tx, *create.FolderID)
+	if err != nil {
+		return err
+	}
+	return store.ValidateMemoFolder(folder, create.SpaceID, create.CreatorID)
+}
+
+func validateSQLiteMemoCreateSpace(ctx context.Context, tx dbExecutor, create *store.Memo) error {
 	actor, err := readSQLiteMemoActor(ctx, tx, create.CreatorID)
 	if err != nil {
 		return err
@@ -220,6 +234,7 @@ func (d *DB) ListMemos(ctx context.Context, find *store.FindMemo) ([]*store.Memo
 		"`memo`.`pinned` AS `pinned`",
 		"`memo`.`payload` AS `payload`",
 		"`memo`.`space_id` AS `space_id`",
+		"`memo`.`folder_id` AS `folder_id`",
 		`(SELECT parent_memo.uid
 			FROM memo_relation AS parent_relation
 			JOIN memo AS parent_memo ON parent_memo.id = parent_relation.related_memo_id
@@ -263,6 +278,7 @@ func (d *DB) ListMemos(ctx context.Context, find *store.FindMemo) ([]*store.Memo
 			&memo.Pinned,
 			&payloadBytes,
 			&memo.SpaceID,
+			&memo.FolderID,
 			&memo.ParentUID,
 		}
 		if !find.ExcludeContent {
@@ -328,7 +344,7 @@ func (d *DB) ListMemoIDs(ctx context.Context, find *store.FindMemo) ([]int32, er
 }
 
 func (d *DB) UpdateMemo(ctx context.Context, update *store.UpdateMemo) error {
-	if update.Policy == nil {
+	if update.Policy == nil && update.FolderID == nil {
 		return applyMemoUpdate(ctx, d.db, update)
 	}
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -336,7 +352,11 @@ func (d *DB) UpdateMemo(ctx context.Context, update *store.UpdateMemo) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := validateSQLiteMemoWritePolicy(ctx, tx, update.ID, update.Policy, update); err != nil {
+	if update.Policy == nil {
+		if err := validateSQLiteMemoFolderUpdate(ctx, tx, update); err != nil {
+			return err
+		}
+	} else if _, err := validateSQLiteMemoWritePolicy(ctx, tx, update.ID, update.Policy, update); err != nil {
 		return err
 	}
 	if err := applyMemoUpdate(ctx, tx, update); err != nil {

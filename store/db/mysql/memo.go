@@ -34,8 +34,8 @@ func (d *DB) CreateMemo(ctx context.Context, create *store.Memo) (*store.Memo, e
 }
 
 func insertMySQLMemo(ctx context.Context, tx *sql.Tx, create *store.Memo) (*store.Memo, error) {
-	fields := []string{"`uid`", "`creator_id`", "`content`", "`visibility`", "`payload`", "`space_id`"}
-	placeholder := []string{"?", "?", "?", "?", "?", "?"}
+	fields := []string{"`uid`", "`creator_id`", "`content`", "`visibility`", "`payload`", "`space_id`", "`folder_id`"}
+	placeholder := []string{"?", "?", "?", "?", "?", "?", "?"}
 	payload := "{}"
 	if create.Payload != nil {
 		payloadBytes, err := protojson.Marshal(create.Payload)
@@ -44,7 +44,7 @@ func insertMySQLMemo(ctx context.Context, tx *sql.Tx, create *store.Memo) (*stor
 		}
 		payload = string(payloadBytes)
 	}
-	args := []any{create.UID, create.CreatorID, create.Content, create.Visibility, payload, create.SpaceID}
+	args := []any{create.UID, create.CreatorID, create.Content, create.Visibility, payload, create.SpaceID, create.FolderID}
 
 	// Add custom timestamps if provided
 	if create.CreatedTs != 0 {
@@ -72,9 +72,9 @@ func insertMySQLMemo(ctx context.Context, tx *sql.Tx, create *store.Memo) (*stor
 	memo := &store.Memo{}
 	var payloadBytes []byte
 	err = tx.QueryRowContext(ctx, `SELECT id, uid, creator_id, UNIX_TIMESTAMP(created_ts), UNIX_TIMESTAMP(updated_ts), row_status,
-		content, visibility, pinned, payload, space_id
+		content, visibility, pinned, payload, space_id, folder_id
 		FROM memo WHERE id = ?`, id).Scan(&memo.ID, &memo.UID, &memo.CreatorID, &memo.CreatedTs, &memo.UpdatedTs, &memo.RowStatus,
-		&memo.Content, &memo.Visibility, &memo.Pinned, &payloadBytes, &memo.SpaceID)
+		&memo.Content, &memo.Visibility, &memo.Pinned, &payloadBytes, &memo.SpaceID, &memo.FolderID)
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +86,22 @@ func insertMySQLMemo(ctx context.Context, tx *sql.Tx, create *store.Memo) (*stor
 }
 
 func validateMySQLMemoCreate(ctx context.Context, tx *sql.Tx, create *store.Memo) error {
+	if err := validateMySQLMemoCreateSpace(ctx, tx, create); err != nil {
+		return err
+	}
+	if create.FolderID == nil {
+		return nil
+	}
+	// Lock the folder so a concurrent deletion either commits first or
+	// observes the new memo.
+	folder, err := getMySQLFolder(ctx, tx, *create.FolderID, true)
+	if err != nil {
+		return err
+	}
+	return store.ValidateMemoFolder(folder, create.SpaceID, create.CreatorID)
+}
+
+func validateMySQLMemoCreateSpace(ctx context.Context, tx *sql.Tx, create *store.Memo) error {
 	actor, err := readMySQLMemoActor(ctx, tx, create.CreatorID)
 	if err != nil {
 		return err
@@ -237,6 +253,7 @@ func (d *DB) ListMemos(ctx context.Context, find *store.FindMemo) ([]*store.Memo
 		"`memo`.`pinned` AS `pinned`",
 		"`memo`.`payload` AS `payload`",
 		"`memo`.`space_id` AS `space_id`",
+		"`memo`.`folder_id` AS `folder_id`",
 		`(SELECT parent_memo.uid
 			FROM memo_relation AS parent_relation
 			JOIN memo AS parent_memo ON parent_memo.id = parent_relation.related_memo_id
@@ -281,6 +298,7 @@ func (d *DB) ListMemos(ctx context.Context, find *store.FindMemo) ([]*store.Memo
 			&memo.Pinned,
 			&payloadBytes,
 			&memo.SpaceID,
+			&memo.FolderID,
 			&memo.ParentUID,
 		}
 		if !find.ExcludeContent {
@@ -359,7 +377,7 @@ func (d *DB) ListMemoIDs(ctx context.Context, find *store.FindMemo) ([]int32, er
 }
 
 func (d *DB) UpdateMemo(ctx context.Context, update *store.UpdateMemo) error {
-	if update.Policy == nil {
+	if update.Policy == nil && update.FolderID == nil {
 		return applyMemoUpdate(ctx, d.db, update)
 	}
 	tx, err := d.db.BeginTx(ctx, nil)
@@ -367,7 +385,11 @@ func (d *DB) UpdateMemo(ctx context.Context, update *store.UpdateMemo) error {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := validateMySQLMemoWritePolicy(ctx, tx, update.ID, update.Policy, update); err != nil {
+	if update.Policy == nil {
+		if err := validateMySQLMemoFolderUpdate(ctx, tx, update); err != nil {
+			return err
+		}
+	} else if _, err := validateMySQLMemoWritePolicy(ctx, tx, update.ID, update.Policy, update); err != nil {
 		return err
 	}
 	if err := applyMemoUpdate(ctx, tx, update); err != nil {

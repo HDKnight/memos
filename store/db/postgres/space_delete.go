@@ -29,6 +29,9 @@ func (d *DB) DeleteSpace(ctx context.Context, delete *store.DeleteSpace) (*store
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to delete assigned memo set")
 	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM folder WHERE space_id = $1", delete.ID); err != nil {
+		return nil, errors.Wrap(err, "failed to delete space folders")
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM space_member WHERE space_id = $1", delete.ID); err != nil {
 		return nil, errors.Wrap(err, "failed to delete space memberships")
 	}

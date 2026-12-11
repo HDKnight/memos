@@ -28,6 +28,11 @@ var ErrMemoPermissionDenied = errors.New("memo mutation permission denied")
 // SPACE audience transition.
 var ErrMemoShareConflict = errors.New("active memo share conflicts with audience")
 
+// ErrMemoFolderInvalid indicates a missing folder, or a folder outside the
+// memo's resulting space or, for a memo outside any space, not owned by its
+// creator.
+var ErrMemoFolderInvalid = errors.New("memo folder does not match the memo's space or creator")
+
 // Visibility is the type of a visibility.
 type Visibility string
 
@@ -64,6 +69,7 @@ type Memo struct {
 	Pinned     bool
 	Payload    *storepb.MemoPayload
 	SpaceID    *int32
+	FolderID   *int32
 
 	// Composed fields
 	ParentUID *string
@@ -151,6 +157,10 @@ type UpdateMemo struct {
 	Payload    *storepb.MemoPayload
 	SpaceID    *int32
 	ClearSpace bool
+	// FolderID places the memo in a folder; ClearFolder takes it out of any.
+	// Changing the space without either clears a folder of the old space.
+	FolderID    *int32
+	ClearFolder bool
 	// Policy is set by transport-facing author mutations. Drivers revalidate it
 	// in the same transaction as the update; nil preserves trusted internal and
 	// migration callers.
@@ -202,6 +212,9 @@ type MemoWriteSnapshot struct {
 	TargetSpaceExists  bool
 	TargetMemberActive bool
 	HasActiveShare     bool
+	// TargetFolder is the folder named by the update's FolderID, or nil when
+	// it does not exist. It is read only when FolderID is set.
+	TargetFolder *Folder
 }
 
 // MemoAccessScope is a typed, fail-closed read authorization predicate. When
@@ -301,6 +314,9 @@ func (s *Store) UpdateMemo(ctx context.Context, update *UpdateMemo) error {
 	}
 	if update.ClearSpace && update.Visibility != nil && *update.Visibility == SpaceAudience {
 		return errors.New("SPACE visibility requires a space")
+	}
+	if update.ClearFolder && update.FolderID != nil {
+		return errors.New("memo update cannot set and clear a folder")
 	}
 	if err := validateMemoWritePolicy(update.Policy); err != nil {
 		return err
@@ -412,7 +428,39 @@ func ValidateMemoWriteSnapshot(policy *MemoWritePolicy, update *UpdateMemo, snap
 	if update != nil && update.Visibility != nil && *update.Visibility == SpaceAudience && snapshot.HasActiveShare {
 		return ErrMemoShareConflict
 	}
+	if update != nil {
+		return ValidateMemoFolderUpdate(update, snapshot.SpaceID, snapshot.CreatorID, snapshot.TargetFolder)
+	}
 	return nil
+}
+
+// ValidateMemoFolder reports whether folder may hold a memo in spaceID created
+// by creatorID. A nil folder does not exist.
+func ValidateMemoFolder(folder *Folder, spaceID *int32, creatorID int32) error {
+	if folder == nil || !folder.CanParent(spaceID, creatorID) {
+		return ErrMemoFolderInvalid
+	}
+	return nil
+}
+
+// ValidateMemoFolderUpdate checks the folder an update places a memo in
+// against the memo's space after the update. currentSpaceID and creatorID
+// describe the memo before the update; folder is the one named by FolderID,
+// or nil when it does not exist.
+func ValidateMemoFolderUpdate(update *UpdateMemo, currentSpaceID *int32, creatorID int32, folder *Folder) error {
+	if update.FolderID == nil {
+		return nil
+	}
+	if update.ClearFolder {
+		return errors.New("memo update cannot set and clear a folder")
+	}
+	resultSpaceID := currentSpaceID
+	if update.ClearSpace {
+		resultSpaceID = nil
+	} else if update.SpaceID != nil {
+		resultSpaceID = update.SpaceID
+	}
+	return ValidateMemoFolder(folder, resultSpaceID, creatorID)
 }
 
 func isLifecycleOnlyMemoUpdate(update *UpdateMemo) bool {

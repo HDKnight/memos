@@ -72,6 +72,13 @@ func validateMySQLMemoWritePolicy(ctx context.Context, tx *sql.Tx, memoID int32,
 			return nil, err
 		}
 	}
+	if update != nil && update.FolderID != nil {
+		// Lock the folder so a concurrent deletion either commits first or
+		// observes the placed memo.
+		if snapshot.TargetFolder, err = getMySQLFolder(ctx, tx, *update.FolderID, true); err != nil {
+			return nil, err
+		}
+	}
 
 	if update != nil && update.Visibility != nil && *update.Visibility == store.SpaceAudience {
 		var shareID int32
@@ -87,6 +94,28 @@ func validateMySQLMemoWritePolicy(ctx context.Context, tx *sql.Tx, memoID int32,
 		return nil, err
 	}
 	return snapshot, nil
+}
+
+// validateMySQLMemoFolderUpdate checks the folder a trusted update without a
+// write policy places the memo in. A missing memo is left to the update.
+func validateMySQLMemoFolderUpdate(ctx context.Context, tx *sql.Tx, update *store.UpdateMemo) error {
+	if update.FolderID == nil {
+		return nil
+	}
+	var creatorID int32
+	var spaceID sql.NullInt64
+	err := tx.QueryRowContext(ctx, "SELECT `creator_id`, `space_id` FROM `memo` WHERE `id` = ?", update.ID).Scan(&creatorID, &spaceID)
+	if stderrors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	folder, err := getMySQLFolder(ctx, tx, *update.FolderID, true)
+	if err != nil {
+		return err
+	}
+	return store.ValidateMemoFolderUpdate(update, store.NullInt32Pointer(spaceID), creatorID, folder)
 }
 
 // mysqlMemoPolicySpaceState reports whether the Space exists and whether the

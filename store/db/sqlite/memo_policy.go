@@ -61,6 +61,11 @@ func validateSQLiteMemoWritePolicy(ctx context.Context, executor dbExecutor, mem
 	if err := populateSQLiteMemoPolicySpaceState(ctx, executor, policy.ActorUserID, actor, update, snapshot); err != nil {
 		return nil, err
 	}
+	if update != nil && update.FolderID != nil {
+		if snapshot.TargetFolder, err = getSQLiteFolder(ctx, executor, *update.FolderID); err != nil {
+			return nil, err
+		}
+	}
 
 	if update != nil && update.Visibility != nil && *update.Visibility == store.SpaceAudience {
 		var shareID int32
@@ -76,6 +81,28 @@ func validateSQLiteMemoWritePolicy(ctx context.Context, executor dbExecutor, mem
 		return nil, err
 	}
 	return snapshot, nil
+}
+
+// validateSQLiteMemoFolderUpdate checks the folder a trusted update without a
+// write policy places the memo in. A missing memo is left to the update.
+func validateSQLiteMemoFolderUpdate(ctx context.Context, executor dbExecutor, update *store.UpdateMemo) error {
+	if update.FolderID == nil {
+		return nil
+	}
+	var creatorID int32
+	var spaceID sql.NullInt64
+	err := executor.QueryRowContext(ctx, `SELECT creator_id, space_id FROM memo WHERE id = ?`, update.ID).Scan(&creatorID, &spaceID)
+	if stderrors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	folder, err := getSQLiteFolder(ctx, executor, *update.FolderID)
+	if err != nil {
+		return err
+	}
+	return store.ValidateMemoFolderUpdate(update, store.NullInt32Pointer(spaceID), creatorID, folder)
 }
 
 func populateSQLiteMemoPolicySpaceState(

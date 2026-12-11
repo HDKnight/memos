@@ -66,6 +66,10 @@ func (d *DB) ApplyMemoMutation(ctx context.Context, mutation *store.MemoMutation
 			return err
 		}
 		actorIsAdmin = snapshot.ActorIsAdmin
+	} else if mutation.MemoUpdate != nil {
+		if err := validateSQLiteMemoFolderUpdate(ctx, conn, mutation.MemoUpdate); err != nil {
+			return err
+		}
 	}
 
 	var creatorID int32
@@ -217,6 +221,17 @@ func applyMemoUpdate(ctx context.Context, executor memoUpdateExecer, update *sto
 			return errors.Wrap(err, "failed to marshal memo payload")
 		}
 		set, args = append(set, "`payload` = ?"), append(args, string(payload))
+	}
+	// The folder assignment reads the old space_id, so it precedes the space
+	// assignment.
+	if update.ClearFolder {
+		set = append(set, "`folder_id` = NULL")
+	} else if v := update.FolderID; v != nil {
+		set, args = append(set, "`folder_id` = ?"), append(args, *v)
+	} else if update.ClearSpace {
+		set = append(set, "`folder_id` = CASE WHEN `space_id` IS NULL THEN `folder_id` ELSE NULL END")
+	} else if v := update.SpaceID; v != nil {
+		set, args = append(set, "`folder_id` = CASE WHEN `space_id` = ? THEN `folder_id` ELSE NULL END"), append(args, *v)
 	}
 	if update.ClearSpace {
 		set = append(set, "`space_id` = NULL")

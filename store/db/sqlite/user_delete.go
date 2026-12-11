@@ -136,6 +136,9 @@ func deleteUserTargetsTx(ctx context.Context, tx dbExecutor, userID int32, targe
 	if err := deleteMemoRelationsTx(ctx, tx, memoIDs); err != nil {
 		return err
 	}
+	if err := deletePersonalFoldersTx(ctx, tx, userID); err != nil {
+		return err
+	}
 	if err := deleteUserRowTx(ctx, tx, userID); err != nil {
 		return err
 	}
@@ -368,6 +371,13 @@ func deleteMemosTx(ctx context.Context, tx dbExecutor, memoIDs []int32) error {
 		}
 	}
 	return nil
+}
+
+// deletePersonalFoldersTx deletes the user's folders outside any space. Space
+// folders belong to their space and outlive their creator.
+func deletePersonalFoldersTx(ctx context.Context, tx dbExecutor, userID int32) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM folder WHERE creator_id = `+deleteUserPlaceholder(1)+` AND space_id IS NULL`, userID)
+	return err
 }
 
 func deleteUserRowTx(ctx context.Context, tx dbExecutor, userID int32) error {

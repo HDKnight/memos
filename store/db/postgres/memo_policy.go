@@ -61,6 +61,13 @@ func validatePostgresMemoWritePolicy(ctx context.Context, tx *sql.Tx, memoID int
 	if err := populatePostgresMemoPolicySpaceState(ctx, tx, policy.ActorUserID, update, snapshot); err != nil {
 		return nil, err
 	}
+	if update != nil && update.FolderID != nil {
+		// Lock the folder so a concurrent deletion either commits first or
+		// observes the placed memo.
+		if snapshot.TargetFolder, err = getPostgresFolder(ctx, tx, *update.FolderID, true); err != nil {
+			return nil, err
+		}
+	}
 
 	if update != nil && update.Visibility != nil && *update.Visibility == store.SpaceAudience {
 		var shareID int32
@@ -76,6 +83,28 @@ func validatePostgresMemoWritePolicy(ctx context.Context, tx *sql.Tx, memoID int
 		return nil, err
 	}
 	return snapshot, nil
+}
+
+// validatePostgresMemoFolderUpdate checks the folder a trusted update without
+// a write policy places the memo in. A missing memo is left to the update.
+func validatePostgresMemoFolderUpdate(ctx context.Context, tx *sql.Tx, update *store.UpdateMemo) error {
+	if update.FolderID == nil {
+		return nil
+	}
+	var creatorID int32
+	var spaceID sql.NullInt64
+	err := tx.QueryRowContext(ctx, `SELECT creator_id, space_id FROM memo WHERE id = $1`, update.ID).Scan(&creatorID, &spaceID)
+	if stderrors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	folder, err := getPostgresFolder(ctx, tx, *update.FolderID, true)
+	if err != nil {
+		return err
+	}
+	return store.ValidateMemoFolderUpdate(update, store.NullInt32Pointer(spaceID), creatorID, folder)
 }
 
 func populatePostgresMemoPolicySpaceState(
