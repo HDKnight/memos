@@ -1,0 +1,136 @@
+syntax = "proto3";
+
+package memos.api;
+
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "gen/api";
+
+// FolderService manages nested folders that group memos inside a space, or
+// among the caller's own memos.
+service FolderService {
+  // ListFolders lists every folder of a space, or the caller's personal
+  // folders when no space is given. The list is flat; clients build the tree
+  // from each folder's parent.
+  rpc ListFolders(ListFoldersRequest) returns (ListFoldersResponse) {
+    option (google.api.http) = {get: "/api/folders"};
+    option (google.api.method_signature) = "";
+  }
+
+  // CreateFolder creates a folder. A space folder requires active membership
+  // of the space; a personal folder belongs to the caller.
+  rpc CreateFolder(CreateFolderRequest) returns (Folder) {
+    option (google.api.http) = {
+      post: "/api/folders"
+      body: "folder"
+    };
+    option (google.api.method_signature) = "folder";
+  }
+
+  // UpdateFolder renames, moves, or reorders a folder.
+  rpc UpdateFolder(UpdateFolderRequest) returns (Folder) {
+    option (google.api.http) = {
+      patch: "/api/{folder.name=folders/*}"
+      body: "folder"
+    };
+    option (google.api.method_signature) = "folder,update_mask";
+  }
+
+  // DeleteFolder deletes an empty folder. A folder that still holds folders
+  // or memos fails with FAILED_PRECONDITION.
+  rpc DeleteFolder(DeleteFolderRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/api/{name=folders/*}"};
+    option (google.api.method_signature) = "name";
+  }
+}
+
+// Folder groups memos inside a space, or among a user's own memos. Folders
+// nest without a depth limit.
+message Folder {
+  option (google.api.resource) = {
+    type: "memos.api/Folder"
+    pattern: "folders/{folder}"
+    singular: "folder"
+    plural: "folders"
+  };
+
+  // Identifier. The resource name of the folder.
+  // Format: folders/{folder}
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+
+  // Optional. The space the folder belongs to. Unset for a personal folder.
+  // Immutable after creation.
+  // Format: spaces/{space}
+  optional string space = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.resource_reference) = {type: "memos.api/Space"}
+  ];
+
+  // Optional. The parent folder. Unset for a top-level folder.
+  // Format: folders/{folder}
+  optional string parent = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.resource_reference) = {type: "memos.api/Folder"}
+  ];
+
+  // Required. The folder's title, unique among its siblings.
+  string title = 4 [(google.api.field_behavior) = REQUIRED];
+
+  // Optional. The position among siblings; lower comes first.
+  int32 sort_order = 5 [(google.api.field_behavior) = OPTIONAL];
+
+  // Output only. When the folder was created.
+  google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  // Output only. When the folder was last updated.
+  google.protobuf.Timestamp update_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Request message for FolderService.ListFolders.
+message ListFoldersRequest {
+  // Optional. The space whose folders to list. Unset lists the caller's
+  // personal folders.
+  // Format: spaces/{space}
+  string space = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.resource_reference) = {type: "memos.api/Space"}
+  ];
+}
+
+// Response message for FolderService.ListFolders.
+message ListFoldersResponse {
+  // The folders, ordered by parent, then sort order, then title.
+  repeated Folder folders = 1;
+}
+
+// Request message for FolderService.CreateFolder.
+message CreateFolderRequest {
+  // Required. The folder to create. `space` and `parent` place it.
+  Folder folder = 1 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Request message for FolderService.UpdateFolder.
+message UpdateFolderRequest {
+  // Required. The folder to update.
+  Folder folder = 1 [(google.api.field_behavior) = REQUIRED];
+
+  // Required. The fields to update. Supported paths: `title`, `parent`
+  // (an empty parent moves the folder to the top level), `sort_order`.
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Request message for FolderService.DeleteFolder.
+message DeleteFolderRequest {
+  // Required. The folder to delete.
+  // Format: folders/{folder}
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "memos.api/Folder"}
+  ];
+}

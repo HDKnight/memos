@@ -64,6 +64,7 @@ type APIService struct {
 	apipb.UnimplementedUserServiceServer
 	apipb.UnimplementedMemoServiceServer
 	apipb.UnimplementedSpaceServiceServer
+	apipb.UnimplementedFolderServiceServer
 	apipb.UnimplementedAttachmentServiceServer
 	apipb.UnimplementedAIServiceServer
 	apipb.UnimplementedIdentityProviderServiceServer

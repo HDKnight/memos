@@ -451,6 +451,127 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Status'
+    /api/folders:
+        get:
+            tags:
+                - FolderService
+            description: |-
+                ListFolders lists every folder of a space, or the caller's personal
+                 folders when no space is given. The list is flat; clients build the tree
+                 from each folder's parent.
+            operationId: FolderService_ListFolders
+            parameters:
+                - name: space
+                  in: query
+                  description: |-
+                    Optional. The space whose folders to list. Unset lists the caller's
+                     personal folders.
+                     Format: spaces/{space}
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListFoldersResponse'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        post:
+            tags:
+                - FolderService
+            description: |-
+                CreateFolder creates a folder. A space folder requires active membership
+                 of the space; a personal folder belongs to the caller.
+            operationId: FolderService_CreateFolder
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Folder'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Folder'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+    /api/folders/{folder}:
+        delete:
+            tags:
+                - FolderService
+            description: |-
+                DeleteFolder deletes an empty folder. A folder that still holds folders
+                 or memos fails with FAILED_PRECONDITION.
+            operationId: FolderService_DeleteFolder
+            parameters:
+                - name: folder
+                  in: path
+                  description: The folder id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
+        patch:
+            tags:
+                - FolderService
+            description: UpdateFolder renames, moves, or reorders a folder.
+            operationId: FolderService_UpdateFolder
+            parameters:
+                - name: folder
+                  in: path
+                  description: The folder id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  description: |-
+                    Required. The fields to update. Supported paths: `title`, `parent`
+                     (an empty parent moves the folder to the top level), `sort_order`.
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Folder'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Folder'
+                default:
+                    description: Default error response
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Status'
     /api/identity-providers:
         get:
             tags:
@@ -821,6 +942,9 @@ paths:
                        visibility (string: PRIVATE | PROTECTED | PUBLIC | SPACE),
                        space (string resource name, or null when the memo has no space;
                          supports == and comparisons against null, e.g. space != null),
+                       folder (string resource name; `folder == "folders/x"` selects memos in
+                         folder x and all its descendant folders, `folder == null` selects
+                         memos in no folder),
                        parent (string resource name of the memo this one comments on, or null
                          for a top-level memo; supports == and comparisons against null),
                        tags (list<string>; match with `"work" in tags`, not `tag == "work"`),
@@ -3829,6 +3953,47 @@ components:
             description: |-
                 FieldMapping maps user info claims of an OAuth2 identity provider to user fields.
                  Each field holds the name of a claim.
+        Folder:
+            required:
+                - title
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: |-
+                        Identifier. The resource name of the folder.
+                         Format: folders/{folder}
+                space:
+                    type: string
+                    description: |-
+                        Optional. The space the folder belongs to. Unset for a personal folder.
+                         Immutable after creation.
+                         Format: spaces/{space}
+                parent:
+                    type: string
+                    description: |-
+                        Optional. The parent folder. Unset for a top-level folder.
+                         Format: folders/{folder}
+                title:
+                    type: string
+                    description: Required. The folder's title, unique among its siblings.
+                sortOrder:
+                    type: integer
+                    description: Optional. The position among siblings; lower comes first.
+                    format: int32
+                createTime:
+                    readOnly: true
+                    type: string
+                    description: Output only. When the folder was created.
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    description: Output only. When the folder was last updated.
+                    format: date-time
+            description: |-
+                Folder groups memos inside a space, or among a user's own memos. Folders
+                 nest without a depth limit.
         GeneralSetting_CustomProfile:
             type: object
             properties:
@@ -4538,6 +4703,15 @@ components:
                     type: string
                     description: A token to retrieve the next page. Empty when there are no more pages.
             description: Response message for AttachmentService.ListAttachments.
+        ListFoldersResponse:
+            type: object
+            properties:
+                folders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Folder'
+                    description: The folders, ordered by parent, then sort order, then title.
+            description: Response message for FolderService.ListFolders.
         ListIdentityProvidersResponse:
             type: object
             properties:
@@ -4917,6 +5091,14 @@ components:
                         Output only. The number of comments directly on this memo that the caller
                          can read.
                     format: int32
+                folder:
+                    type: string
+                    description: |-
+                        Optional. The folder that holds the memo. It must belong to the memo's
+                         space, or be the creator's personal folder when the memo has no space.
+                         Changing the memo's space without naming a folder clears it. Omitted
+                         when the viewer cannot see the folder.
+                         Format: folders/{folder}
             description: Memo is a Markdown note written by a user.
         MemoRelation:
             required:
@@ -6245,6 +6427,10 @@ tags:
       description: AttachmentService manages files attached to memos.
     - name: AuthService
       description: 'AuthService manages sign-in sessions: it issues, refreshes, and revokes the tokens that authenticate API calls.'
+    - name: FolderService
+      description: |-
+        FolderService manages nested folders that group memos inside a space, or
+         among the caller's own memos.
     - name: IdentityProviderService
       description: IdentityProviderService manages the external identity providers users can sign in with.
     - name: InstanceService

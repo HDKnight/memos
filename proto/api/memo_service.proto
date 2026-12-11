@@ -278,6 +278,16 @@ message Memo {
   // can read.
   int32 comment_count = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
 
+  // Optional. The folder that holds the memo. It must belong to the memo's
+  // space, or be the creator's personal folder when the memo has no space.
+  // Changing the memo's space without naming a folder clears it. Omitted
+  // when the viewer cannot see the folder.
+  // Format: folders/{folder}
+  optional string folder = 19 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.resource_reference) = {type: "memos.api/Folder"}
+  ];
+
   // Property holds properties computed from the memo content.
   message Property {
     // The text of the H1 heading when it is the first block of the content.
@@ -319,6 +329,9 @@ message ListMemosRequest {
   //   visibility (string: PRIVATE | PROTECTED | PUBLIC | SPACE),
   //   space (string resource name, or null when the memo has no space;
   //     supports == and comparisons against null, e.g. space != null),
+  //   folder (string resource name; `folder == "folders/x"` selects memos in
+  //     folder x and all its descendant folders, `folder == null` selects
+  //     memos in no folder),
   //   parent (string resource name of the memo this one comments on, or null
   //     for a top-level memo; supports == and comparisons against null),
   //   tags (list<string>; match with `"work" in tags`, not `tag == "work"`),

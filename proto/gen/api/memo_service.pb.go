@@ -187,7 +187,13 @@ type Memo struct {
 	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	// Output only. The number of comments directly on this memo that the caller
 	// can read.
-	CommentCount  int32 `protobuf:"varint,18,opt,name=comment_count,json=commentCount,proto3" json:"comment_count,omitempty"`
+	CommentCount int32 `protobuf:"varint,18,opt,name=comment_count,json=commentCount,proto3" json:"comment_count,omitempty"`
+	// Optional. The folder that holds the memo. It must belong to the memo's
+	// space, or be the creator's personal folder when the memo has no space.
+	// Changing the memo's space without naming a folder clears it. Omitted
+	// when the viewer cannot see the folder.
+	// Format: folders/{folder}
+	Folder        *string `protobuf:"bytes,19,opt,name=folder,proto3,oneof" json:"folder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -348,6 +354,13 @@ func (x *Memo) GetCommentCount() int32 {
 	return 0
 }
 
+func (x *Memo) GetFolder() string {
+	if x != nil && x.Folder != nil {
+		return *x.Folder
+	}
+	return ""
+}
+
 // Request message for MemoService.ListMemos.
 type ListMemosRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -367,6 +380,9 @@ type ListMemosRequest struct {
 	//	visibility (string: PRIVATE | PROTECTED | PUBLIC | SPACE),
 	//	space (string resource name, or null when the memo has no space;
 	//	  supports == and comparisons against null, e.g. space != null),
+	//	folder (string resource name; `folder == "folders/x"` selects memos in
+	//	  folder x and all its descendant folders, `folder == null` selects
+	//	  memos in no folder),
 	//	parent (string resource name of the memo this one comments on, or null
 	//	  for a top-level memo; supports == and comparisons against null),
 	//	tags (list<string>; match with `"work" in tags`, not `tag == "work"`),
@@ -2348,7 +2364,7 @@ var File_api_memo_service_proto protoreflect.FileDescriptor
 
 const file_api_memo_service_proto_rawDesc = "" +
 	"\n" +
-	"\x16api/memo_service.proto\x12\tmemos.api\x1a\x1capi/attachment_service.proto\x1a\x10api/common.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9b\t\n" +
+	"\x16api/memo_service.proto\x12\tmemos.api\x1a\x1capi/attachment_service.proto\x1a\x10api/common.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdd\t\n" +
 	"\x04Memo\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x120\n" +
 	"\acreator\x18\x02 \x01(\tB\x16\xe0A\x03\xfaA\x10\n" +
@@ -2375,7 +2391,9 @@ const file_api_memo_service_proto_rawDesc = "" +
 	"createTime\x12@\n" +
 	"\vupdate_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x01R\n" +
 	"updateTime\x12(\n" +
-	"\rcomment_count\x18\x12 \x01(\x05B\x03\xe0A\x03R\fcommentCount\x1a\xd6\x01\n" +
+	"\rcomment_count\x18\x12 \x01(\x05B\x03\xe0A\x03R\fcommentCount\x125\n" +
+	"\x06folder\x18\x13 \x01(\tB\x18\xe0A\x01\xfaA\x12\n" +
+	"\x10memos.api/FolderH\x03R\x06folder\x88\x01\x01\x1a\xd6\x01\n" +
 	"\bProperty\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x19\n" +
 	"\bhas_link\x18\x02 \x01(\bR\ahasLink\x12\x19\n" +
@@ -2386,7 +2404,8 @@ const file_api_memo_service_proto_rawDesc = "" +
 	"\x0ememos.api/Memo\x12\fmemos/{memo}*\x05memos2\x04memoB\b\n" +
 	"\x06_spaceB\v\n" +
 	"\t_locationB\t\n" +
-	"\a_parent\"\xea\x01\n" +
+	"\a_parentB\t\n" +
+	"\a_folder\"\xea\x01\n" +
 	"\x10ListMemosRequest\x12 \n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x03\xe0A\x01R\bpageSize\x12\"\n" +
 	"\n" +
