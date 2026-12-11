@@ -1067,6 +1067,28 @@ func TestExistsSQLiteBehavior(t *testing.T) {
 	}
 }
 
+func TestRenderRejectsMissingDialectMatchExpression(t *testing.T) {
+	t.Parallel()
+
+	schema := NewSchema()
+	folder := schema.Fields["folder"]
+	folder.MatchExpressions = map[DialectName]string{DialectSQLite: folder.MatchExpressions[DialectSQLite]}
+	schema.Fields["folder"] = folder
+	engine, err := NewEngine(schema)
+	require.NoError(t, err)
+
+	for _, expr := range []string{`folder == "folders/abc"`, `folder in ["folders/abc"]`} {
+		_, err = engine.CompileToStatement(context.Background(), expr, RenderOptions{Dialect: DialectPostgres})
+		require.ErrorContains(t, err, `field "folder" has no match expression for dialect postgres`, expr)
+
+		_, err = engine.CompileToStatement(context.Background(), expr, RenderOptions{Dialect: DialectSQLite})
+		require.NoError(t, err, expr)
+	}
+
+	_, err = engine.CompileToStatement(context.Background(), `folder == null`, RenderOptions{Dialect: DialectPostgres})
+	require.NoError(t, err, "null checks compare the column itself")
+}
+
 // TestFolderSubtreeSQLiteBehavior runs the folder subtree query against real
 // tables: a folder matches its own memos and every descendant's, a prefix of a
 // sibling's id does not count as an ancestor, and an unknown folder matches

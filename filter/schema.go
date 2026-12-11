@@ -82,7 +82,10 @@ type Field struct {
 	Nullable bool
 	// MatchExpressions, when set, replaces `column = value` for a scalar
 	// compared with a value: a format string taking the qualified column (%[1]s)
-	// and the value placeholder (%[2]s) that renders the whole predicate.
+	// and the value placeholder (%[2]s) that renders the whole predicate. `in`
+	// ORs one predicate per value. Such a field supports only `==` and `in`
+	// against values; null checks compare the column itself. Every dialect
+	// needs an entry, or rendering fails.
 	MatchExpressions map[DialectName]string
 }
 

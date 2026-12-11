@@ -341,7 +341,9 @@ func (r *renderer) renderFunctionComparison(fn *FunctionValue, op ComparisonOper
 	switch {
 	case field.Kind == FieldKindJSONList:
 		expr = jsonArrayLengthExpr(r.dialect, field)
-	case field.Kind == FieldKindScalar && field.Type == FieldTypeString && len(field.MatchExpressions) == 0:
+	case len(field.MatchExpressions) > 0:
+		return renderResult{}, errors.Errorf("size() does not support field %q", field.Name)
+	case field.Kind == FieldKindScalar && field.Type == FieldTypeString:
 		expr = stringLengthExpr(r.dialect, field.columnExpr(r.dialect))
 	default:
 		return renderResult{}, errors.Errorf("size() does not support field %q", field.Name)
@@ -382,7 +384,11 @@ func (r *renderer) renderScalarComparison(field Field, op ComparisonOperator, ri
 		}
 	}
 
-	if _, ok := field.MatchExpressions[r.dialect]; ok {
+	if len(field.MatchExpressions) > 0 {
+		expr, ok := field.MatchExpressions[r.dialect]
+		if !ok {
+			return renderResult{}, errors.Errorf("field %q has no match expression for dialect %s", field.Name, r.dialect)
+		}
 		if op != CompareEq {
 			return renderResult{}, errors.Errorf("operator %s not supported for field %q", op, field.Name)
 		}
@@ -390,7 +396,7 @@ func (r *renderer) renderScalarComparison(field Field, op ComparisonOperator, ri
 		if !ok {
 			return renderResult{}, errors.Errorf("field %q expects string value", field.Name)
 		}
-		return renderResult{sql: nullSafe(field, r.matchExpr(field, value))}, nil
+		return renderResult{sql: nullSafe(field, r.matchExpr(field, expr, value))}, nil
 	}
 
 	placeholder := ""
@@ -416,9 +422,9 @@ func (r *renderer) renderScalarComparison(field Field, op ComparisonOperator, ri
 	}, nil
 }
 
-// matchExpr renders the field's MatchExpressions predicate for one value.
-func (r *renderer) matchExpr(field Field, value string) string {
-	return fmt.Sprintf(field.MatchExpressions[r.dialect], field.columnExpr(r.dialect), r.addArg(value))
+// matchExpr renders a field's match expression for one value.
+func (r *renderer) matchExpr(field Field, expr, value string) string {
+	return fmt.Sprintf(expr, field.columnExpr(r.dialect), r.addArg(value))
 }
 
 // nullSafe turns a comparison on a Nullable field into FALSE where the field
@@ -549,7 +555,11 @@ func (r *renderer) renderScalarInCondition(field Field, values []ValueExpr) (ren
 		return renderResult{sql: "1 = 0"}, nil
 	}
 
-	if _, ok := field.MatchExpressions[r.dialect]; ok {
+	if len(field.MatchExpressions) > 0 {
+		expr, ok := field.MatchExpressions[r.dialect]
+		if !ok {
+			return renderResult{}, errors.Errorf("field %q has no match expression for dialect %s", field.Name, r.dialect)
+		}
 		matches := make([]string, 0, len(values))
 		for _, v := range values {
 			lit, err := expectLiteral(v)
@@ -560,7 +570,7 @@ func (r *renderer) renderScalarInCondition(field Field, values []ValueExpr) (ren
 			if !ok {
 				return renderResult{}, errors.Errorf("field %q expects string values", field.Name)
 			}
-			matches = append(matches, r.matchExpr(field, str))
+			matches = append(matches, r.matchExpr(field, expr, str))
 		}
 		return renderResult{
 			sql: nullSafe(field, fmt.Sprintf("(%s)", strings.Join(matches, " OR "))),
