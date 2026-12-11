@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	apipb "github.com/usememos/memos/proto/gen/api"
+	storepb "github.com/usememos/memos/proto/gen/store"
 	"github.com/usememos/memos/store"
 )
 
@@ -198,6 +199,47 @@ func TestMemoFolderOutputVisibility(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, ownerList.Memos, 1)
 	require.Equal(t, f.personalFolder.Name, ownerList.Memos[0].GetFolder())
+}
+
+func TestMemoFolderSpaceFolderVisibility(t *testing.T) {
+	f := newMemoFolderFixture(t)
+	ctx := context.Background()
+	require.NoError(t, f.ts.SetInstanceAccessMode(ctx, storepb.InstanceAccessMode_INSTANCE_ACCESS_MODE_PUBLIC))
+	outsider, err := f.ts.CreateRegularUser(ctx, "folder-outsider")
+	require.NoError(t, err)
+	outsiderCtx := f.ts.CreateUserContext(ctx, outsider.ID)
+	memo := f.createMemo(t, f.ownerCtx, &apipb.Memo{
+		Content: "public in a space folder", Space: new(f.spaceName), Visibility: apipb.Visibility_PUBLIC, Folder: new(f.spaceFolder.Name),
+	})
+	require.Equal(t, f.spaceFolder.Name, memo.GetFolder())
+
+	outsiderView, err := f.ts.Service.GetMemo(outsiderCtx, &apipb.GetMemoRequest{Name: memo.Name})
+	require.NoError(t, err)
+	require.Nil(t, outsiderView.Folder, "a non-member cannot see a space folder")
+
+	anonymousView, err := f.ts.Service.GetMemo(ctx, &apipb.GetMemoRequest{Name: memo.Name})
+	require.NoError(t, err)
+	require.Nil(t, anonymousView.Folder, "an anonymous reader cannot see a space folder")
+
+	adminView, err := f.ts.Service.GetMemo(f.adminCtx, &apipb.GetMemoRequest{Name: memo.Name})
+	require.NoError(t, err)
+	require.Equal(t, f.spaceFolder.Name, adminView.GetFolder(), "an instance administrator sees space folders")
+}
+
+func TestMemoFolderAdminPlacesInAuthorPersonalFolder(t *testing.T) {
+	f := newMemoFolderFixture(t)
+	memo := f.createMemo(t, f.ownerCtx, &apipb.Memo{Content: "admin moves this"})
+
+	placed, err := f.ts.Service.UpdateMemo(f.adminCtx, &apipb.UpdateMemoRequest{
+		Memo:       &apipb.Memo{Name: memo.Name, Folder: new(f.personalFolder.Name)},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"folder"}},
+	})
+	require.NoError(t, err, "an instance administrator may place a memo in its author's personal folder")
+	require.Nil(t, placed.Folder, "the administrator cannot see the author's personal folder")
+
+	ownerView, err := f.ts.Service.GetMemo(f.ownerCtx, &apipb.GetMemoRequest{Name: memo.Name})
+	require.NoError(t, err)
+	require.Equal(t, f.personalFolder.Name, ownerView.GetFolder())
 }
 
 func TestMemoFolderListSubtree(t *testing.T) {

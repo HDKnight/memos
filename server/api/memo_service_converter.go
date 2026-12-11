@@ -47,7 +47,6 @@ func (s *APIService) convertMemoFromStore(ctx context.Context, memo *store.Memo,
 // convertMemoFromStoreWithCreators converts a memo without its comment count;
 // a caller converting many memos sets it from one batchCountMemoComments call.
 // folderMap holds the memo's folder, loaded with listMemoFolders.
-
 func (s *APIService) convertMemoFromStoreWithCreators(ctx context.Context, memo *store.Memo, reactions []*store.Reaction, attachments []*store.Attachment, relations []*apipb.MemoRelation, creatorMap map[int32]*store.User, folderMap map[int32]*store.Folder) (*apipb.Memo, error) {
 	name := buildMemoName(memo.UID)
 	creator := creatorMap[memo.CreatorID]
