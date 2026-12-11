@@ -67,6 +67,12 @@ type Driver interface {
 	DeclineSpaceInvitation(ctx context.Context, decline *DeclineSpaceInvitation, actorUserID int32) error
 	RevokeSpaceInvitation(ctx context.Context, revoke *RevokeSpaceInvitation, actorUserID int32) error
 
+	// Folder model related methods.
+	CreateFolder(ctx context.Context, create *Folder) (*Folder, error)
+	ListFolders(ctx context.Context, find *FindFolder) ([]*Folder, error)
+	UpdateFolder(ctx context.Context, update *UpdateFolder) (*Folder, error)
+	DeleteFolder(ctx context.Context, delete *DeleteFolder) error
+
 	// MemoRelation model related methods.
 	UpsertMemoRelation(ctx context.Context, create *MemoRelation) (*MemoRelation, error)
 	ListMemoRelations(ctx context.Context, find *FindMemoRelation) ([]*MemoRelation, error)

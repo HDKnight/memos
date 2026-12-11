@@ -20,6 +20,20 @@ func attachmentLookupIndex(driver string) string {
 	return "idx_attachment_memo_id_type"
 }
 
+// dropFolderSchemaForTest removes the 26.12.2 folder schema so an older schema
+// version can be replayed.
+func dropFolderSchemaForTest(ctx context.Context, t *testing.T, ts *store.Store, driver string) {
+	t.Helper()
+	dropIndex := "DROP INDEX idx_memo_folder_id"
+	if driver == "mysql" {
+		dropIndex += " ON memo"
+	}
+	for _, stmt := range []string{dropIndex, "ALTER TABLE memo DROP COLUMN folder_id", "DROP TABLE folder"} {
+		_, err := ts.GetDriver().GetDB().ExecContext(ctx, stmt)
+		require.NoError(t, err, stmt)
+	}
+}
+
 // TestMigrationAttachmentIndex preserves attachment data through the index upgrade and a restart.
 func TestMigrationAttachmentIndex(t *testing.T) {
 	t.Parallel()
@@ -46,13 +60,14 @@ func TestMigrationAttachmentIndex(t *testing.T) {
 	// Schema 26.10.1 also predates the memo_embedding table.
 	_, err = ts.GetDriver().GetDB().ExecContext(ctx, "DROP TABLE memo_embedding")
 	require.NoError(t, err)
+	dropFolderSchemaForTest(ctx, t, ts, driver)
 	setSchemaVersion(ctx, t, ts, "26.10.1")
 	require.NoError(t, ts.Migrate(ctx))
 	requireLookupIndexes(ctx, t, ts, driver)
 	require.NoError(t, ts.Migrate(ctx), "a completed upgrade can restart")
 	setting, err := ts.GetUncachedInstanceSetting(ctx, &store.FindInstanceSetting{Name: "BASIC"})
 	require.NoError(t, err)
-	require.Equal(t, "26.12.1", setting.GetBasicSetting().SchemaVersion)
+	require.Equal(t, "26.12.2", setting.GetBasicSetting().SchemaVersion)
 	stored, err := ts.GetAttachment(ctx, &store.FindAttachment{ID: &attachment.ID, GetBlob: true})
 	require.NoError(t, err)
 	require.Equal(t, []byte("preserved blob"), stored.Blob)
@@ -80,6 +95,7 @@ func TestMigrationAttachmentLongType(t *testing.T) {
 			if upgrade {
 				_, err := ts.GetDriver().GetDB().ExecContext(ctx, "DROP INDEX "+attachmentLookupIndex("postgres"))
 				require.NoError(t, err)
+				dropFolderSchemaForTest(ctx, t, ts, "postgres")
 				setSchemaVersion(ctx, t, ts, "26.10.1")
 			}
 			attachment, err := ts.CreateAttachment(ctx, &store.Attachment{UID: "long-type", CreatorID: user.ID, Type: mime.String()})
