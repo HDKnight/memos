@@ -273,3 +273,12 @@ and the account are now two things in two places:
 - **The account is the sidebar's last row.** One row with the user's avatar and name opens the account menu (Inbox, Archived, Settings,
   theme and language, About, Sign out). The row shows an Inbox mark with the unread count only while something is unread, so an
   invitation to a Space is visible without opening a menu. Guests get a sign-in row whose menu holds the preferences and About.
+
+### 2026-12-11 (Unreleased) — folders organize memos inside a Space
+
+The non-goals exclude nested Space placement and folders. Spaces stay flat, and a memo is still in at most one Space, but
+[nested folders](folders.md) now organize memos inside a Space or among a user's own memos. A folder is not a Space: it carries no
+membership or audience and grants no read access. Every ACTIVE member manages a Space's folders; instance admins get no folder
+management, matching their lack of Space governance, but may place a memo in a folder of its Space as they may place it in a Space.
+Moving a memo to another Space without naming a folder of the new place clears its folder. The lifecycle exception for an author
+who left a Space does not cover the `folder` field, so moving out and filing in a personal folder takes two requests.
