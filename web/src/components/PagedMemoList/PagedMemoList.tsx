@@ -5,7 +5,13 @@ import { useNavigate } from "react-router-dom";
 import { useAppSidebar } from "@/contexts/AppSidebarContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useInstance } from "@/contexts/InstanceContext";
-import { getAboutSearchQuery, isSearchFilter, type MemoFilter, useMemoFilterContext } from "@/contexts/MemoFilterContext";
+import {
+  type FilterFactor,
+  getAboutSearchQuery,
+  isSearchFilter,
+  type MemoFilter,
+  useMemoFilterContext,
+} from "@/contexts/MemoFilterContext";
 import { MentionResolutionProvider } from "@/contexts/MentionResolutionContext";
 import { useNewMemo } from "@/contexts/NewMemoContext";
 import { useView } from "@/contexts/ViewContext";
@@ -73,6 +79,8 @@ interface Props {
   renderHeader?: (options: { useGrid: boolean }) => ReactNode;
   /** Route-owned first-use content for an empty, unfiltered list. Without it the generic placeholder shows. */
   emptyState?: ReactNode;
+  /** Filter factors the route shows itself, so they are left out of the filter chips. */
+  hideFilterFactors?: readonly FilterFactor[];
   /**
    * Show the current user's unsent memos at the top. Set by the list a composer belongs to:
    * the browser cannot evaluate a filter, so an unsent memo shows where it was written and
@@ -411,7 +419,7 @@ const PagedMemoList = (props: Props) => {
     leadingContent || hasFilters || freshness || initialLoader || emptyPlaceholder || initialError ? (
       <div className="flex w-full flex-col" style={{ gap: GRID_GAP }}>
         {leadingContent}
-        <MemoFilters />
+        <MemoFilters hideFactors={props.hideFilterFactors} />
         {aboutAnnouncement}
         {freshness}
         {initialLoader}
@@ -454,7 +462,7 @@ const PagedMemoList = (props: Props) => {
             <>
               {headerContent}
               {leadingContent}
-              <MemoFilters className="mb-2" />
+              <MemoFilters className="mb-2" hideFactors={props.hideFilterFactors} />
               {aboutAnnouncement}
               {/* The flow layout spaces its rows itself; the grid's leading stack uses a gap. */}
               {freshness && <div className="mb-2 w-full">{freshness}</div>}

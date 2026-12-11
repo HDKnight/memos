@@ -14,9 +14,14 @@ const clients = vi.hoisted(() => ({
   deleteFolder: vi.fn(),
 }));
 
+const VIEWER = "users/test";
+const OTHER_VIEWER = "users/other";
+const viewer = vi.hoisted(() => ({ current: undefined as { name: string } | undefined }));
+
 vi.mock("@/connect", () => ({
   folderServiceClient: clients,
 }));
+vi.mock("@/hooks/useCurrentUser", () => ({ default: () => viewer.current }));
 
 const SPACE = "spaces/product";
 
@@ -35,6 +40,7 @@ const createWrapper = (queryClient: QueryClient) =>
 
 describe("Folder queries", () => {
   beforeEach(() => {
+    viewer.current = { name: VIEWER };
     for (const client of Object.values(clients)) {
       client.mockReset();
     }
@@ -42,8 +48,18 @@ describe("Folder queries", () => {
 
   it("keys personal and Space folders apart", () => {
     expect(folderKeys.all).toEqual(["folders"]);
-    expect(folderKeys.list("personal")).toEqual(["folders", "list", "personal"]);
-    expect(folderKeys.list(SPACE)).not.toEqual(folderKeys.list("personal"));
+    expect(folderKeys.list(VIEWER, "personal")).toEqual(["folders", "list", VIEWER, "personal"]);
+    expect(folderKeys.list(VIEWER, SPACE)).not.toEqual(folderKeys.list(VIEWER, "personal"));
+    expect(folderKeys.list(VIEWER, "personal")).not.toEqual(folderKeys.list(OTHER_VIEWER, "personal"));
+  });
+
+  it("waits for a signed-in viewer before listing", async () => {
+    viewer.current = undefined;
+    const queryClient = createQueryClient();
+    const { result } = renderHook(() => useFolders(), { wrapper: createWrapper(queryClient) });
+
+    await waitFor(() => expect(result.current.fetchStatus).toBe("idle"));
+    expect(clients.listFolders).not.toHaveBeenCalled();
   });
 
   it("lists a Space's folders, or the caller's personal folders without a Space", async () => {
@@ -59,16 +75,16 @@ describe("Folder queries", () => {
     const space = renderHook(() => useFolders(SPACE), { wrapper: createWrapper(queryClient) });
     await waitFor(() => expect(space.result.current.data?.map((folder) => folder.name)).toEqual(["folders/space"]));
     expect(clients.listFolders).toHaveBeenLastCalledWith({ space: SPACE });
-    expect(queryClient.getQueryData(folderKeys.list("personal"))).toHaveLength(1);
-    expect(queryClient.getQueryData(folderKeys.list(SPACE))).toHaveLength(1);
+    expect(queryClient.getQueryData(folderKeys.list(VIEWER, "personal"))).toHaveLength(1);
+    expect(queryClient.getQueryData(folderKeys.list(VIEWER, SPACE))).toHaveLength(1);
   });
 
   it("creates a folder and refreshes its scope's list", async () => {
     const created = create(FolderSchema, { name: "folders/new", space: SPACE, parent: "folders/top", title: "New" });
     clients.createFolder.mockResolvedValue(created);
     const queryClient = createQueryClient();
-    queryClient.setQueryData(folderKeys.list(SPACE), []);
-    queryClient.setQueryData(folderKeys.list("personal"), []);
+    queryClient.setQueryData(folderKeys.list(VIEWER, SPACE), []);
+    queryClient.setQueryData(folderKeys.list(VIEWER, "personal"), []);
     const { result } = renderHook(() => useCreateFolder(), { wrapper: createWrapper(queryClient) });
 
     await act(async () => {
@@ -78,15 +94,15 @@ describe("Folder queries", () => {
     expect(clients.createFolder).toHaveBeenCalledWith({
       folder: expect.objectContaining({ space: SPACE, parent: "folders/top", title: "New" }),
     });
-    expect(queryClient.getQueryState(folderKeys.list(SPACE))?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryState(folderKeys.list("personal"))?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(folderKeys.list(VIEWER, SPACE))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(folderKeys.list(VIEWER, "personal"))?.isInvalidated).toBe(false);
   });
 
   it("refreshes memos only when an update moves a folder", async () => {
     const folder = create(FolderSchema, { name: "folders/a", title: "A" });
     clients.updateFolder.mockResolvedValue(folder);
     const queryClient = createQueryClient();
-    queryClient.setQueryData(folderKeys.list("personal"), [folder]);
+    queryClient.setQueryData(folderKeys.list(VIEWER, "personal"), [folder]);
     queryClient.setQueryData(memoKeys.lists(), []);
     const { result } = renderHook(() => useUpdateFolder(), { wrapper: createWrapper(queryClient) });
 
@@ -97,7 +113,7 @@ describe("Folder queries", () => {
       folder: expect.objectContaining({ name: "folders/a", title: "A" }),
       updateMask: expect.objectContaining({ paths: ["title"] }),
     });
-    expect(queryClient.getQueryState(folderKeys.list("personal"))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(folderKeys.list(VIEWER, "personal"))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(memoKeys.lists())?.isInvalidated).toBe(false);
 
     await act(async () => {
@@ -109,7 +125,7 @@ describe("Folder queries", () => {
   it("deletes a folder and refreshes its list and memos", async () => {
     clients.deleteFolder.mockResolvedValue({});
     const queryClient = createQueryClient();
-    queryClient.setQueryData(folderKeys.list(SPACE), []);
+    queryClient.setQueryData(folderKeys.list(VIEWER, SPACE), []);
     queryClient.setQueryData(memoKeys.lists(), []);
     const { result } = renderHook(() => useDeleteFolder(), { wrapper: createWrapper(queryClient) });
 
@@ -118,7 +134,7 @@ describe("Folder queries", () => {
     });
 
     expect(clients.deleteFolder).toHaveBeenCalledWith({ name: "folders/a" });
-    expect(queryClient.getQueryState(folderKeys.list(SPACE))?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(folderKeys.list(VIEWER, SPACE))?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(memoKeys.lists())?.isInvalidated).toBe(true);
   });
 });

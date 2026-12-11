@@ -78,7 +78,7 @@ const FILTER_CONFIGS: Record<FilterFactor, FilterConfig> = {
   },
   folder: {
     icon: FolderIcon,
-    getLabel: (value) => value,
+    getLabel: (value) => value.split("/").pop() || value,
   },
   "property.hasLink": {
     icon: LinkIcon,
@@ -167,7 +167,13 @@ const FilterChip = ({ icon: Icon, customIcon, label, onRemove, onEdit, mono, ai 
   );
 };
 
-const MemoFilters = ({ className }: { className?: string }) => {
+interface MemoFiltersProps {
+  className?: string;
+  /** Factors the page already shows elsewhere, such as the open folder in its breadcrumb. */
+  hideFactors?: readonly FilterFactor[];
+}
+
+const MemoFilters = ({ className, hideFactors }: MemoFiltersProps) => {
   const t = useTranslate();
   const location = useLocation();
   const currentUser = useCurrentUser();
@@ -200,8 +206,7 @@ const MemoFilters = ({ className }: { className?: string }) => {
       : null;
   })();
 
-  // The open folder is shown by the list's folder breadcrumb, not as a chip.
-  const chipFilters = filters.filter((filter) => filter.factor !== "folder");
+  const chipFilters = hideFactors ? filters.filter((filter) => !hideFactors.includes(filter.factor)) : filters;
 
   if (chipFilters.length === 0 && !viewChip) {
     return null;

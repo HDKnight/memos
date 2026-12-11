@@ -1,5 +1,5 @@
 import { ArchiveIcon } from "lucide-react";
-import FolderBreadcrumb from "@/components/FolderBreadcrumb";
+import FolderBreadcrumb, { FOLDER_BREADCRUMB_FACTORS } from "@/components/FolderBreadcrumb";
 import MemoView from "@/components/MemoView";
 import PagedMemoList, { getMemoKey } from "@/components/PagedMemoList";
 import { useMemoFilters, useMemoSorting } from "@/hooks";
@@ -32,6 +32,7 @@ const Archived = () => {
       state={State.ARCHIVED}
       orderBy={orderBy}
       filter={memoFilter}
+      hideFilterFactors={FOLDER_BREADCRUMB_FACTORS}
       renderLeading={({ useGrid }) => (
         <>
           <header className={cn("flex items-center gap-2 px-1", !useGrid && "mb-4")}>

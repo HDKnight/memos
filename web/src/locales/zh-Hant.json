@@ -1388,7 +1388,8 @@
     "all-memos": "全部筆記",
     "none": "不放入資料夾",
     "move-memo": "移動到資料夾",
-    "loading": "正在載入資料夾"
+    "loading": "正在載入資料夾",
+    "load-error": "無法載入資料夾"
   },
   "space": {
     "unavailable": "空間不存在或你沒有存取權限。",

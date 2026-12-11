@@ -88,6 +88,22 @@ export const withCollectionCreator = (search: string, username?: string): string
   return query ? `?${query}` : "";
 };
 
+/**
+ * A folder belongs to one Space (or to the personal place outside every Space), so its filter
+ * cannot follow the user into another one. Other filters carry over unchanged. Filter values are
+ * percent-encoded inside the `filter` list, so a comma always separates two filters.
+ */
+const withoutFolderFilter = (search: string): string => {
+  const params = new URLSearchParams(search);
+  const filter = params.get("filter");
+  if (filter === null) return search;
+  const kept = filter.split(",").filter((part) => part !== "folder" && !part.startsWith("folder:"));
+  if (kept.length > 0) params.set("filter", kept.join(","));
+  else params.delete("filter");
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};
+
 /** The canonical all-Space collection for one creator. */
 export const getCreatorHomePath = (username: string): string => `${ROUTES.HOME}${withCollectionCreator("", username)}`;
 
@@ -146,7 +162,8 @@ export const getCreatorSwitchPath = (
 export const getPlaceSwitchPath = (location: { pathname: string; search: string; hash?: string }, username?: string): string => {
   const route = resolveCollectionRoute(location.pathname);
   if (!route.isCollection) return username ? ROUTES.HOME : ROUTES.EXPLORE;
-  return getCreatorSwitchPath({ ...location, pathname: route.pathname }, username, username);
+  const search = route.spaceName ? withoutFolderFilter(location.search) : location.search;
+  return getCreatorSwitchPath({ ...location, pathname: route.pathname, search }, username, username);
 };
 
 /**
@@ -159,6 +176,7 @@ export const getSpaceSwitchPath = (location: { pathname: string; search: string;
   if (!route.isCollection) return buildCollectionPath(ROUTES.HOME, spaceName);
   const isTimeline = route.pathname === ROUTES.HOME || matchesPathname(ROUTES.EXPLORE, route.pathname);
   const pathname = isTimeline && route.spaceName && !spaceName ? ROUTES.HOME : route.pathname;
-  const search = isTimeline && spaceName ? withCollectionCreator(location.search) : location.search;
+  const placeSearch = route.spaceName === spaceName ? location.search : withoutFolderFilter(location.search);
+  const search = isTimeline && spaceName ? withCollectionCreator(placeSearch) : placeSearch;
   return `${buildCollectionPath(pathname, spaceName)}${search}${location.hash || ""}`;
 };

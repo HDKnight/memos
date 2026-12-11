@@ -1463,7 +1463,8 @@
     "all-memos": "All memos",
     "none": "No folder",
     "move-memo": "Move to folder",
-    "loading": "Loading folders"
+    "loading": "Loading folders",
+    "load-error": "Couldn't load folders"
   },
   "space": {
     "icon": {

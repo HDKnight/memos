@@ -58,6 +58,19 @@ describe("Space route contract", () => {
     );
     expect(getSpaceSwitchPath({ pathname: "/setting", search: "?section=spaces" }, "spaces/b")).toBe("/spaces/b");
   });
+  it("drops the folder filter when the Space changes, keeping the other filters", () => {
+    const folderSearch = `?${new URLSearchParams({ filter: "tagSearch:work,folder:folders%2Fx" })}`;
+    const onlyFolder = `?${new URLSearchParams({ filter: "folder:folders%2Fx" })}`;
+    expect(getSpaceSwitchPath({ pathname: "/spaces/a", search: folderSearch }, "spaces/b")).toBe("/spaces/b?filter=tagSearch%3Awork");
+    expect(getSpaceSwitchPath({ pathname: "/spaces/a/calendar", search: onlyFolder }, "spaces/b")).toBe("/spaces/b/calendar");
+    expect(getSpaceSwitchPath({ pathname: "/", search: folderSearch }, "spaces/a")).toBe("/spaces/a?filter=tagSearch%3Awork");
+    expect(getSpaceSwitchPath({ pathname: "/spaces/a", search: folderSearch })).toBe("/?filter=tagSearch%3Awork");
+    expect(getPlaceSwitchPath({ pathname: "/spaces/a", search: folderSearch }, "steven")).toBe("/?filter=tagSearch%3Awork");
+    expect(getPlaceSwitchPath({ pathname: "/spaces/a/calendar", search: onlyFolder })).toBe("/calendar");
+    // Staying in the same place keeps its folder: Home and Explore share the personal folders.
+    expect(getSpaceSwitchPath({ pathname: "/spaces/a", search: onlyFolder }, "spaces/a")).toBe(`/spaces/a${onlyFolder}`);
+    expect(getPlaceSwitchPath({ pathname: "/", search: onlyFolder })).toBe(`/explore${onlyFolder}`);
+  });
   it("gives a Space one timeline for every member", () => {
     expect(resolveCollectionRoute("/spaces/a")).toEqual({ spaceName: "spaces/a", pathname: "/explore", isCollection: true });
     expect(resolveCollectionRoute("/spaces/a/explore").isCollection).toBe(false);

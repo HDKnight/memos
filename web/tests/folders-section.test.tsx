@@ -20,6 +20,7 @@ vi.mock("@/connect", () => ({ folderServiceClient: clients }));
 vi.mock("@/lib/toast", () => ({ showErrorToast: toasts.showErrorToast, toast: { add: vi.fn() } }));
 vi.mock("@/contexts/SpaceContext", () => ({ useSpaceContext: () => ({ selectedSpaceName: undefined }) }));
 vi.mock("@/utils/i18n", () => ({ useTranslate: () => (key: string) => key }));
+vi.mock("@/hooks/useCurrentUser", () => ({ default: () => ({ name: "users/test" }) }));
 
 const FOLDERS = [
   create(FolderSchema, { name: "folders/work", title: "Work" }),
@@ -32,11 +33,11 @@ const FilterProbe = () => {
   return <output data-testid="filters">{JSON.stringify(filters)}</output>;
 };
 
-const renderSection = () => {
+const renderSection = (initialEntry = "/") => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <MemoFilterProvider>
           <FoldersSection />
           <FilterProbe />
@@ -103,5 +104,66 @@ describe("FoldersSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "common.create" }));
 
     await waitFor(() => expect(clients.createFolder).toHaveBeenCalledWith({ folder: expect.objectContaining({ title: "Ideas" }) }));
+  });
+
+  it("shows a duplicate title under the name field instead of a toast", async () => {
+    clients.createFolder.mockRejectedValue(new ConnectError("a sibling folder already uses this title", Code.InvalidArgument));
+    renderSection();
+
+    fireEvent.click(await screen.findByRole("button", { name: "folder.create" }));
+    fireEvent.change(await screen.findByPlaceholderText("folder.title-placeholder"), { target: { value: "Work" } });
+    fireEvent.click(screen.getByRole("button", { name: "common.create" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("folder.title-conflict");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(toasts.showErrorToast).not.toHaveBeenCalled();
+  });
+
+  it("offers every folder but the moved one and its descendants as the new parent", async () => {
+    renderSection();
+
+    fireEvent.click(await screen.findByRole("button", { name: "common.more Work" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "folder.move" }));
+    const dialog = await screen.findByRole("dialog");
+
+    expect(within(dialog).getByRole("button", { name: "Work" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Plans" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Home" })).toBeEnabled();
+    expect(within(dialog).getByRole("button", { name: "folder.move-to-root" })).toHaveAttribute("aria-pressed", "true");
+
+    clients.updateFolder.mockResolvedValue(FOLDERS[0]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Home" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "common.save" }));
+    await waitFor(() =>
+      expect(clients.updateFolder).toHaveBeenCalledWith({
+        folder: expect.objectContaining({ name: "folders/work", parent: "folders/home" }),
+        updateMask: expect.objectContaining({ paths: ["parent"] }),
+      }),
+    );
+  });
+
+  it("drops a folder filter whose folder is no longer in this place", async () => {
+    renderSection(`/?${new URLSearchParams({ filter: "tagSearch:work,folder:folders%2Fgone" })}`);
+
+    await screen.findByRole("tree", { name: "folder.folders" });
+    await waitFor(() => expect(screen.getByTestId("filters")).toHaveTextContent('[{"factor":"tagSearch","value":"work"}]'));
+  });
+
+  it("keeps the header and offers a retry when the folders cannot load", async () => {
+    clients.listFolders.mockRejectedValueOnce(new ConnectError("boom", Code.Internal));
+    renderSection();
+
+    expect(await screen.findByText("folder.load-error")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "folder.folders" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "common.retry" }));
+    expect(await screen.findByRole("tree", { name: "folder.folders" })).toBeInTheDocument();
+  });
+
+  it("stays hidden on a server without folder support", async () => {
+    clients.listFolders.mockRejectedValue(new ConnectError("unimplemented", Code.Unimplemented));
+    renderSection();
+
+    await waitFor(() => expect(clients.listFolders).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "folder.folders" })).not.toBeInTheDocument());
   });
 });

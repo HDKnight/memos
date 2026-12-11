@@ -1,8 +1,7 @@
 import { FolderIcon } from "lucide-react";
 import { Fragment } from "react";
-import { useMemoFilterContext } from "@/contexts/MemoFilterContext";
+import { type FilterFactor, useMemoFilterContext } from "@/contexts/MemoFilterContext";
 import { useSpaceContext } from "@/contexts/SpaceContext";
-import useCurrentUser from "@/hooks/useCurrentUser";
 import { useFolders } from "@/hooks/useFolderQueries";
 import { folderPath } from "@/lib/folder-tree";
 import { cn } from "@/lib/utils";
@@ -11,17 +10,19 @@ import { useTranslate } from "@/utils/i18n";
 
 const NO_FOLDERS: Folder[] = [];
 
+/** A list that renders this breadcrumb leaves these factors out of its filter chips. */
+export const FOLDER_BREADCRUMB_FACTORS: readonly FilterFactor[] = ["folder"];
+
 const SEGMENT_CLASSES =
   "min-w-0 max-w-48 truncate rounded-mu-sm px-1 transition-colors border border-transparent mu-focus focus-visible:border-mu-focus";
 
 /** The open folder's path above the list; each level narrows back to that folder, the first clears the folder. */
 const FolderBreadcrumb = ({ className }: { className?: string }) => {
   const t = useTranslate();
-  const currentUser = useCurrentUser();
   const { selectedSpaceName } = useSpaceContext();
   const { getFiltersByFactor, addFilter, removeFiltersByFactor } = useMemoFilterContext();
   const activeName = getFiltersByFactor("folder")[0]?.value;
-  const { data: folders = NO_FOLDERS } = useFolders(selectedSpaceName, { enabled: Boolean(currentUser && activeName) });
+  const { data: folders = NO_FOLDERS } = useFolders(selectedSpaceName, { enabled: Boolean(activeName) });
 
   if (!activeName) {
     return null;

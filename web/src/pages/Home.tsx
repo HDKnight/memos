@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import FolderBreadcrumb from "@/components/FolderBreadcrumb";
+import FolderBreadcrumb, { FOLDER_BREADCRUMB_FACTORS } from "@/components/FolderBreadcrumb";
 import { MemoEditor } from "@/components/MemoEditor";
 import { deriveDefaultCreateTimeFromFilters } from "@/components/MemoEditor/edit/utils/deriveDefaultCreateTime";
 import MemoView from "@/components/MemoView";
@@ -85,6 +85,7 @@ const Home = () => {
           }
           // The grid spaces its header itself and reserves room for any header element, so none is passed without a folder.
           renderHeader={({ useGrid }) => (hasFolderFilter ? <FolderBreadcrumb className={useGrid ? undefined : "mb-2"} /> : null)}
+          hideFilterFactors={FOLDER_BREADCRUMB_FACTORS}
           renderLeading={({ useGrid }) => {
             if (!isUserSettingsInitialized || !canComposeInScope) return null;
 
