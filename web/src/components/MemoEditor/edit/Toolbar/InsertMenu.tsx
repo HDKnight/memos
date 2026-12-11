@@ -149,7 +149,13 @@ const InsertMenu = (props: InsertMenuProps) => {
           },
         ]
       : []),
-    { key: "audio", label: t("editor.audio-recorder.trigger"), icon: MicIcon, onClick: props.onAudioRecorderClick, disabled: false },
+    {
+      key: "audio",
+      label: t("editor.audio-recorder.trigger"),
+      icon: MicIcon,
+      onClick: props.onAudioRecorderClick,
+      disabled: Boolean(props.contentLocked),
+    },
     { key: "link", label: t("editor.insert-menu.link-memo"), icon: LinkIcon, onClick: handleOpenLinkDialog, disabled: false },
     { key: "location", label: t("editor.insert-menu.add-location"), icon: MapPinIcon, onClick: handleLocationClick, disabled: false },
   ];

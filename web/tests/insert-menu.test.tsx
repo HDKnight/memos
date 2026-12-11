@@ -139,6 +139,8 @@ describe("InsertMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "common.add" }));
 
     expect(screen.getByRole("menuitem", { name: "editor.insert-menu.insert-image" })).toHaveAttribute("aria-disabled", "true");
+    // A recording may be transcribed into the text.
+    expect(screen.getByRole("menuitem", { name: "editor.audio-recorder.trigger" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("menuitem", { name: "editor.insert-menu.add-attachment" })).not.toHaveAttribute("aria-disabled", "true");
   });
 

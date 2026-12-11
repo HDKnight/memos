@@ -116,8 +116,9 @@ export const EditSession: React.FC<EditSessionProps> = ({
     resetToPersisted: resetViewMode,
     togglePreview,
   } = useEditorViewMode(editorMode, setEditorMode);
-  // In split the text is edited as source, so the ＋ menu's Markdown item reads as on.
-  const isSourceMode = viewMode === "source" || viewMode === "split";
+  // The ＋ menu's Markdown item follows how the text is edited: on in split, and in
+  // preview it keeps the mode preview was entered from.
+  const isSourceMode = viewEditorMode === "source";
   const sourceMode = { isSourceMode, onToggle: () => setViewMode(isSourceMode ? "rich" : "source") };
 
   const { isInitialized } = useMemoInit({ editorRef, draftKey, autoFocus, mode: editorMode });
@@ -162,6 +163,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
     const container = editorContainerRef.current;
     if (!container) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.isComposing) return;
       if (event.altKey && (event.ctrlKey || event.metaKey) && event.code === "KeyP") {
         event.preventDefault();
         togglePreview();

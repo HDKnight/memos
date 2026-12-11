@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { forwardRef, useImperativeHandle, useRef } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { EditorContent } from "@/components/MemoEditor/edit/components/EditorContent";
 import { createInitialState, EditorProvider, useEditorContext } from "@/components/MemoEditor/edit/state";
@@ -8,8 +9,19 @@ vi.mock("@/utils/i18n", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/utils/i18n")>()),
   useTranslate: () => (key: string) => key,
 }));
+const focusEditor = vi.fn();
+
 vi.mock("@/components/MemoEditor/edit/Editor", () => ({
-  default: (props: { mode: string }) => <div data-testid="editor" data-mode={props.mode} />,
+  default: forwardRef<{ focus: () => void }, { mode: string }>((props, ref) => {
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
+    useImperativeHandle(ref, () => ({
+      focus: () => {
+        focusEditor();
+        textareaRef.current?.focus();
+      },
+    }));
+    return <textarea ref={textareaRef} data-testid="editor" data-mode={props.mode} />;
+  }),
 }));
 vi.mock("@/components/MemoEditor/view/MemoContentView", () => ({
   MemoContentView: (props: { content: string }) => <div data-testid="preview">{props.content}</div>,
@@ -52,6 +64,7 @@ const renderHarness = (viewMode: EditorViewMode, content = "") => {
 
 afterEach(() => {
   vi.useRealTimers();
+  focusEditor.mockClear();
 });
 
 describe("EditorContent view modes", () => {
@@ -97,5 +110,31 @@ describe("EditorContent view modes", () => {
     expect(screen.getByTestId("preview")).toHaveTextContent("first");
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByTestId("preview")).toHaveTextContent("second");
+  });
+
+  test("focus follows the text into preview and back", () => {
+    const { switchTo } = renderHarness("source", "# Hello");
+    screen.getByTestId("editor").focus();
+
+    switchTo("preview");
+    expect(screen.getByTestId("preview").parentElement).toHaveFocus();
+
+    switchTo("source");
+    expect(focusEditor).toHaveBeenCalledOnce();
+    expect(screen.getByTestId("editor")).toHaveFocus();
+  });
+
+  test("leaves focus alone when it is outside the composer", () => {
+    const { switchTo } = renderHarness("source", "# Hello");
+    const button = document.createElement("button");
+    document.body.append(button);
+    button.focus();
+
+    switchTo("preview");
+    expect(button).toHaveFocus();
+    switchTo("source");
+    expect(button).toHaveFocus();
+    expect(focusEditor).not.toHaveBeenCalled();
+    button.remove();
   });
 });

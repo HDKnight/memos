@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useTranslate } from "@/utils/i18n";
 import { MemoContentView } from "../../view/MemoContentView";
@@ -57,6 +57,32 @@ export const EditorContent = forwardRef<EditorController, EditorContentProps>(
     const getPreviewScroller = useCallback(() => previewPaneRef.current, []);
     useScrollSync(getEditorScroller, getPreviewScroller, isSplit);
 
+    const controllerRef = useRef<EditorController | null>(null);
+    const setControllerRef = useCallback(
+      (controller: EditorController | null) => {
+        controllerRef.current = controller;
+        if (typeof ref === "function") ref(controller);
+        else if (ref) ref.current = controller;
+      },
+      [ref],
+    );
+
+    // Hiding or removing the focused pane drops focus to the body, where the
+    // composer's shortcuts no longer reach; hand it to the pane now showing the text.
+    // Focus elsewhere, such as on the toolbar switch, stays where it is.
+    const wasPreviewRef = useRef(isPreview);
+    useLayoutEffect(() => {
+      if (wasPreviewRef.current === isPreview) return;
+      wasPreviewRef.current = isPreview;
+      const active = document.activeElement;
+      const lost = !active || active === document.body;
+      if (isPreview) {
+        if (lost || editorPaneRef.current?.contains(active)) previewPaneRef.current?.focus();
+      } else if (lost || previewPaneRef.current?.contains(active)) {
+        controllerRef.current?.focus();
+      }
+    }, [isPreview]);
+
     const handleContentChange = (content: string) => {
       dispatch(actions.updateContent(content));
     };
@@ -69,7 +95,7 @@ export const EditorContent = forwardRef<EditorController, EditorContentProps>(
           className={cn("flex min-w-0 flex-col", isSplit ? "flex-1 basis-0" : "w-full", isFocusMode && "min-h-0 flex-1")}
         >
           <Editor
-            ref={ref}
+            ref={setControllerRef}
             className="memo-editor-content"
             value={content}
             placeholder={placeholder || ""}
@@ -85,8 +111,9 @@ export const EditorContent = forwardRef<EditorController, EditorContentProps>(
         {(isSplit || isPreview) && (
           <div
             ref={previewPaneRef}
+            tabIndex={-1}
             data-focus-mode={isFocusMode || undefined}
-            className={cn("memo-editor-preview min-w-0", isSplit ? "flex-1 basis-0 border-s border-mu-line ps-4" : "w-full")}
+            className={cn("memo-editor-preview min-w-0 outline-none", isSplit ? "flex-1 basis-0 border-s border-mu-line ps-4" : "w-full")}
           >
             {previewContent.trim() ? (
               <MemoContentView content={previewContent} attachments={attachments} />
