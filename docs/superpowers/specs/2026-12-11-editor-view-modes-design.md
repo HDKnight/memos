@@ -64,7 +64,8 @@
   - `split`：左侧 `Editor mode="source"`，右侧 `MemoContentView`；右侧内容用 150ms 防抖跟随草稿更新。
   - 预览与分栏时 `Editor` 不卸载（预览时隐藏），保证 `EditorController`、草稿与光标不受影响。
   - 草稿为空时，预览区显示“暂无内容可预览”。
-- 新增 `EditorViewModeSwitch.tsx`（`edit/Toolbar/`），沿用现有 `Button`、`Tooltip` 组件与 `mu-compact` 尺寸。
+- 新增 `EditorViewModeSwitch.tsx`（`edit/Toolbar/`），沿用现有 `Button`、`Tooltip` 组件，尺寸与“＋”菜单触发按钮一致（`size="md"`，工具栏行本身带 `mu-compact`）。
+- 编辑区窄于分栏门槛时，四个按钮收成一个下拉按钮（图标显示当前模式），菜单中“分栏”项禁用并注明“屏幕太窄，无法分栏”，避免手机上工具栏溢出。
 - 文案：在 `en.json` 新增 `editor.view-mode.{label,live,source,split,preview,split-too-narrow,preview-empty}`，并补齐全部 47 个语言文件（`tests/locale-resources.test.ts` 要求）；`zh-Hans`、`zh-Hant` 给出中文，其余语言暂用英文。
 
 ## 滚动同步
