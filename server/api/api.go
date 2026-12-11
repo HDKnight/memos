@@ -214,6 +214,9 @@ func (s *APIService) NewHandler(ctx context.Context) (http.Handler, error) {
 	if err := apipb.RegisterSpaceServiceHandlerServer(ctx, gwMux, s); err != nil {
 		return nil, err
 	}
+	if err := apipb.RegisterFolderServiceHandlerServer(ctx, gwMux, s); err != nil {
+		return nil, err
+	}
 	if err := apipb.RegisterAttachmentServiceHandlerServer(ctx, gwMux, s); err != nil {
 		return nil, err
 	}

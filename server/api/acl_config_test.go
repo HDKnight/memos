@@ -90,6 +90,11 @@ func TestProtectedMethodsRequireAuth(t *testing.T) {
 		"/memos.api.SpaceService/GetSpaceMember",
 		"/memos.api.SpaceService/UpdateSpaceMember",
 		"/memos.api.SpaceService/DeleteSpaceMember",
+		// Folder Service - every operation requires an authenticated user.
+		"/memos.api.FolderService/ListFolders",
+		"/memos.api.FolderService/CreateFolder",
+		"/memos.api.FolderService/UpdateFolder",
+		"/memos.api.FolderService/DeleteFolder",
 		// Attachment Service - write operations
 		"/memos.api.AttachmentService/CreateAttachment",
 		"/memos.api.AttachmentService/DeleteAttachment",

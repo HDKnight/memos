@@ -41,24 +41,74 @@ func (s *APIService) validateFilterSpaceAccess(ctx context.Context, filterText s
 	if err := collectSpaceFilterNames(program.ConditionTree(), false, spaceNames); err != nil {
 		return status.Errorf(codes.InvalidArgument, "invalid filter: %v", err)
 	}
-	if len(spaceNames) == 0 {
+	folderNames := map[string]struct{}{}
+	collectFolderFilterNames(program.ConditionTree(), folderNames)
+	if len(spaceNames) == 0 && len(folderNames) == 0 {
 		return nil
 	}
 	if user == nil {
 		return status.Error(codes.Unauthenticated, "user not authenticated")
 	}
 
-	names := make([]string, 0, len(spaceNames))
-	for name := range spaceNames {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for _, name := range names {
+	for _, name := range sortedFilterNames(spaceNames) {
 		if _, err := s.resolveWritableSpaceByName(ctx, name, user.ID); err != nil {
 			return err
 		}
 	}
+	for _, name := range sortedFilterNames(folderNames) {
+		if _, err := s.resolveFolderForUser(ctx, name, user); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func sortedFilterNames(names map[string]struct{}) []string {
+	sorted := make([]string, 0, len(names))
+	for name := range names {
+		sorted = append(sorted, name)
+	}
+	slices.Sort(sorted)
+	return sorted
+}
+
+// collectFolderFilterNames collects the folder names compared with the folder
+// field, negated or not; a filter may only name folders its user can see.
+func collectFolderFilterNames(condition filterpkg.Condition, names map[string]struct{}) {
+	switch condition := condition.(type) {
+	case *filterpkg.LogicalCondition:
+		collectFolderFilterNames(condition.Left, names)
+		collectFolderFilterNames(condition.Right, names)
+	case *filterpkg.NotCondition:
+		collectFolderFilterNames(condition.Expr, names)
+	case *filterpkg.ComparisonCondition:
+		if isFolderFieldRef(condition.Left) {
+			addFolderFilterName(condition.Right, names)
+		}
+	case *filterpkg.InCondition:
+		if isFolderFieldRef(condition.Left) {
+			for _, value := range condition.Values {
+				addFolderFilterName(value, names)
+			}
+		}
+	default:
+		// Other condition types cannot name a folder.
+	}
+}
+
+func isFolderFieldRef(value filterpkg.ValueExpr) bool {
+	field, ok := value.(*filterpkg.FieldRef)
+	return ok && field.Name == "folder"
+}
+
+func addFolderFilterName(value filterpkg.ValueExpr, names map[string]struct{}) {
+	literal, ok := value.(*filterpkg.LiteralValue)
+	if !ok {
+		return
+	}
+	if name, ok := literal.Value.(string); ok {
+		names[name] = struct{}{}
+	}
 }
 
 func collectSpaceFilterNames(condition filterpkg.Condition, negated bool, names map[string]struct{}) error {

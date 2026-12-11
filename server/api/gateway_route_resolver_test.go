@@ -111,6 +111,10 @@ func TestGatewayRouteResolverResolvesKnownRoutes(t *testing.T) {
 		{http.MethodGet, "/api/{name=spaces/*}", "/api/spaces/team", "/memos.api.SpaceService/GetSpace"},
 		{http.MethodDelete, "/api/{name=spaces/*}", "/api/spaces/team", "/memos.api.SpaceService/DeleteSpace"},
 		{http.MethodGet, "/api/{name=spaces/*/members/*}", "/api/spaces/team/members/alice", "/memos.api.SpaceService/GetSpaceMember"},
+		{http.MethodGet, "/api/folders", "/api/folders", "/memos.api.FolderService/ListFolders"},
+		{http.MethodPost, "/api/folders", "/api/folders", "/memos.api.FolderService/CreateFolder"},
+		{http.MethodPatch, "/api/{folder.name=folders/*}", "/api/folders/docs", "/memos.api.FolderService/UpdateFolder"},
+		{http.MethodDelete, "/api/{name=folders/*}", "/api/folders/docs", "/memos.api.FolderService/DeleteFolder"},
 		{
 			http.MethodGet,
 			"/api/shares/{share_token}/memo",
@@ -239,6 +243,7 @@ func TestOpenAPIPathsReachTheirGatewayMethods(t *testing.T) {
 	require.NoError(t, apipb.RegisterUserServiceHandlerServer(ctx, mux, apipb.UnimplementedUserServiceServer{}))
 	require.NoError(t, apipb.RegisterMemoServiceHandlerServer(ctx, mux, apipb.UnimplementedMemoServiceServer{}))
 	require.NoError(t, apipb.RegisterSpaceServiceHandlerServer(ctx, mux, apipb.UnimplementedSpaceServiceServer{}))
+	require.NoError(t, apipb.RegisterFolderServiceHandlerServer(ctx, mux, apipb.UnimplementedFolderServiceServer{}))
 	require.NoError(t, apipb.RegisterAttachmentServiceHandlerServer(ctx, mux, apipb.UnimplementedAttachmentServiceServer{}))
 	require.NoError(t, apipb.RegisterAIServiceHandlerServer(ctx, mux, apipb.UnimplementedAIServiceServer{}))
 	require.NoError(t, apipb.RegisterIdentityProviderServiceHandlerServer(ctx, mux, apipb.UnimplementedIdentityProviderServiceServer{}))

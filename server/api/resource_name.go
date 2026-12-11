@@ -30,6 +30,7 @@ const (
 	SpaceNamePrefix            = "spaces/"
 	SpaceMemberNamePrefix      = "members/"
 	SpaceInvitationNamePrefix  = "invitations/"
+	FolderNamePrefix           = "folders/"
 )
 
 // GetNameParentTokens returns the tokens from a resource name.
@@ -102,6 +103,15 @@ func buildMemoName(uid string) string {
 // ExtractSpaceUIDFromName returns the UID from a Space resource name.
 func ExtractSpaceUIDFromName(name string) (string, error) {
 	tokens, err := GetNameParentTokens(name, SpaceNamePrefix)
+	if err != nil {
+		return "", err
+	}
+	return tokens[0], nil
+}
+
+// ExtractFolderUIDFromName returns the UID from a Folder resource name.
+func ExtractFolderUIDFromName(name string) (string, error) {
+	tokens, err := GetNameParentTokens(name, FolderNamePrefix)
 	if err != nil {
 		return "", err
 	}
@@ -194,6 +204,11 @@ func ValidateAndGenerateSpaceUID(provided string) (string, error) {
 	if strings.TrimSpace(provided) == "" {
 		return random.UUID(), nil
 	}
+	return ValidateAndGenerateUID(provided)
+}
+
+// ValidateAndGenerateFolderUID validates a user-provided Folder UID or generates a shortuuid.
+func ValidateAndGenerateFolderUID(provided string) (string, error) {
 	return ValidateAndGenerateUID(provided)
 }
 

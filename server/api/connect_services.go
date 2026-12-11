@@ -663,6 +663,40 @@ func (s *ConnectServiceHandler) DeleteSpaceMember(ctx context.Context, req *conn
 	return connect.NewResponse(resp), nil
 }
 
+// FolderService
+
+func (s *ConnectServiceHandler) ListFolders(ctx context.Context, req *connect.Request[apipb.ListFoldersRequest]) (*connect.Response[apipb.ListFoldersResponse], error) {
+	resp, err := s.APIService.ListFolders(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (s *ConnectServiceHandler) CreateFolder(ctx context.Context, req *connect.Request[apipb.CreateFolderRequest]) (*connect.Response[apipb.Folder], error) {
+	resp, err := s.APIService.CreateFolder(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (s *ConnectServiceHandler) UpdateFolder(ctx context.Context, req *connect.Request[apipb.UpdateFolderRequest]) (*connect.Response[apipb.Folder], error) {
+	resp, err := s.APIService.UpdateFolder(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
+func (s *ConnectServiceHandler) DeleteFolder(ctx context.Context, req *connect.Request[apipb.DeleteFolderRequest]) (*connect.Response[emptypb.Empty], error) {
+	resp, err := s.APIService.DeleteFolder(ctx, req.Msg)
+	if err != nil {
+		return nil, convertGRPCError(err)
+	}
+	return connect.NewResponse(resp), nil
+}
+
 // AttachmentService
 
 func (s *ConnectServiceHandler) UploadAttachment(ctx context.Context, req *connect.Request[apipb.UploadAttachmentRequest]) (*connect.Response[apipb.UploadAttachmentResponse], error) {
