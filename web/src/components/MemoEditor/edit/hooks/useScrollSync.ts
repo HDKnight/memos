@@ -32,11 +32,29 @@ export const useScrollSync = (getA: () => HTMLElement | null, getB: () => HTMLEl
     const onB = follow(b, a);
     a.addEventListener("scroll", onA, { passive: true });
     b.addEventListener("scroll", onB, { passive: true });
-    // Start aligned: the second pane opens where the first already is.
+    // Start aligned: the second pane opens where the first already is. Its content is still
+    // rendering then, and grows as the text is typed, so realign whenever its size changes.
     onA();
+    const resizeObserver = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onA);
+    const observeContent = () => {
+      for (const child of b.children) resizeObserver?.observe(child);
+    };
+    observeContent();
+    // The content element itself can be replaced, e.g. the empty-draft note by the rendered memo.
+    const mutationObserver =
+      resizeObserver && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            resizeObserver.disconnect();
+            observeContent();
+            onA();
+          })
+        : null;
+    mutationObserver?.observe(b, { childList: true });
     return () => {
       a.removeEventListener("scroll", onA);
       b.removeEventListener("scroll", onB);
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
     };
   }, [enabled, getA, getB]);
 };

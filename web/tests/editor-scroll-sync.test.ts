@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { syncScrollPosition, useScrollSync } from "@/components/MemoEditor/edit/hooks/useScrollSync";
 
 const box = (scrollHeight: number, clientHeight: number, scrollTop = 0) => {
@@ -62,6 +62,93 @@ describe("useScrollSync", () => {
     // The alignment's own scroll event must not move the first pane back.
     b.dispatchEvent(new Event("scroll"));
     expect(a.scrollTop).toBe(500);
+  });
+
+  describe("as the second pane's content renders", () => {
+    let observed: { callback: () => void; targets: Element[]; disconnect: ReturnType<typeof vi.fn> }[] = [];
+    beforeEach(() => {
+      observed = [];
+      vi.stubGlobal(
+        "ResizeObserver",
+        class {
+          targets: Element[] = [];
+          disconnect = vi.fn();
+          constructor(callback: () => void) {
+            observed.push({ callback, targets: this.targets, disconnect: this.disconnect });
+          }
+          observe(target: Element) {
+            this.targets.push(target);
+          }
+          unobserve() {}
+        },
+      );
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    /** A pane whose scroll height can grow, holding one content element. */
+    const growingBox = (clientHeight: number) => {
+      const el = document.createElement("div");
+      let scrollHeight = clientHeight;
+      Object.defineProperty(el, "scrollHeight", { get: () => scrollHeight });
+      Object.defineProperty(el, "clientHeight", { value: clientHeight });
+      el.append(document.createElement("div"));
+      return { el, grow: (next: number) => (scrollHeight = next) };
+    };
+
+    test("realigns once the content has a height", () => {
+      const a = box(1100, 100, 500);
+      const b = growingBox(100);
+      renderHook(() =>
+        useScrollSync(
+          () => a,
+          () => b.el,
+          true,
+        ),
+      );
+      expect(b.el.scrollTop).toBe(0);
+      expect(observed[0].targets).toEqual([b.el.firstElementChild]);
+
+      b.grow(2100);
+      observed[0].callback();
+      expect(b.el.scrollTop).toBe(1000);
+      // The realignment's own scroll event must not move the first pane.
+      b.el.dispatchEvent(new Event("scroll"));
+      expect(a.scrollTop).toBe(500);
+    });
+
+    test("follows a content element that replaces the first", async () => {
+      const a = box(1100, 100, 500);
+      const b = growingBox(100);
+      renderHook(() =>
+        useScrollSync(
+          () => a,
+          () => b.el,
+          true,
+        ),
+      );
+      const rendered = document.createElement("div");
+      b.grow(2100);
+      b.el.replaceChildren(rendered);
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(observed[0].targets).toContain(rendered);
+      expect(b.el.scrollTop).toBe(1000);
+    });
+
+    test("stops observing when disabled", () => {
+      const a = box(1100, 100, 500);
+      const b = growingBox(100);
+      const { rerender } = renderHook(
+        ({ enabled }) =>
+          useScrollSync(
+            () => a,
+            () => b.el,
+            enabled,
+          ),
+        { initialProps: { enabled: true } },
+      );
+      rerender({ enabled: false });
+      expect(observed[0].disconnect).toHaveBeenCalled();
+    });
   });
 
   test("ignores the scroll event its own write causes", () => {
