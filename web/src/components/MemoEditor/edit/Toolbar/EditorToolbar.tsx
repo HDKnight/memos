@@ -8,6 +8,7 @@ import { validationService } from "../services";
 import { useEditorContext, useEditorSelector } from "../state";
 import type { EditorToolbarProps } from "../types";
 import AudienceMenu from "./AudienceMenu";
+import { EditorViewModeSwitch } from "./EditorViewModeSwitch";
 import InsertMenu from "./InsertMenu";
 
 export const EditorToolbar: FC<EditorToolbarProps> = ({
@@ -21,6 +22,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
   onAudioRecorderClick,
   viewToggles,
   sourceMode,
+  viewMode,
   onInsertImages,
   onDrawingClick,
 }) => {
@@ -115,6 +117,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
           onAudioRecorderClick={onAudioRecorderClick}
           viewToggles={viewToggles}
           sourceMode={sourceMode}
+          contentLocked={viewMode.mode === "preview"}
           onInsertImages={onInsertImages}
           onDrawingClick={onDrawingClick}
         />
@@ -125,6 +128,7 @@ export const EditorToolbar: FC<EditorToolbarProps> = ({
           onSpaceChange={canChooseSpace ? handleSpaceChange : undefined}
           disabled={isSaving}
         />
+        <EditorViewModeSwitch control={viewMode} />
       </div>
 
       <div className="flex shrink-0 flex-row items-center justify-end gap-1">

@@ -124,14 +124,34 @@ const InsertMenu = (props: InsertMenuProps) => {
 
   // Insert actions (add content).
   const insertItems = [
-    { key: "attachment", label: t("editor.insert-menu.add-attachment"), icon: PaperclipIcon, onClick: handleAttachmentUploadClick },
-    { key: "inline-image", label: t("editor.insert-menu.insert-image"), icon: ImageIcon, onClick: handleInlineImageUploadClick },
+    {
+      key: "attachment",
+      label: t("editor.insert-menu.add-attachment"),
+      icon: PaperclipIcon,
+      onClick: handleAttachmentUploadClick,
+      disabled: false,
+    },
+    {
+      key: "inline-image",
+      label: t("editor.insert-menu.insert-image"),
+      icon: ImageIcon,
+      onClick: handleInlineImageUploadClick,
+      disabled: Boolean(props.contentLocked),
+    },
     ...(props.onDrawingClick
-      ? [{ key: "drawing", label: t("editor.insert-menu.drawing"), icon: PaletteIcon, onClick: props.onDrawingClick }]
+      ? [
+          {
+            key: "drawing",
+            label: t("editor.insert-menu.drawing"),
+            icon: PaletteIcon,
+            onClick: props.onDrawingClick,
+            disabled: Boolean(props.contentLocked),
+          },
+        ]
       : []),
-    { key: "audio", label: t("editor.audio-recorder.trigger"), icon: MicIcon, onClick: props.onAudioRecorderClick },
-    { key: "link", label: t("editor.insert-menu.link-memo"), icon: LinkIcon, onClick: handleOpenLinkDialog },
-    { key: "location", label: t("editor.insert-menu.add-location"), icon: MapPinIcon, onClick: handleLocationClick },
+    { key: "audio", label: t("editor.audio-recorder.trigger"), icon: MicIcon, onClick: props.onAudioRecorderClick, disabled: false },
+    { key: "link", label: t("editor.insert-menu.link-memo"), icon: LinkIcon, onClick: handleOpenLinkDialog, disabled: false },
+    { key: "location", label: t("editor.insert-menu.add-location"), icon: MapPinIcon, onClick: handleLocationClick, disabled: false },
   ];
 
   return (
@@ -157,7 +177,7 @@ const InsertMenu = (props: InsertMenuProps) => {
         </Tooltip.Root>
         <Menu.Popup align="start">
           {insertItems.map((item) => (
-            <Menu.Item key={item.key} onClick={item.onClick} disabled={props.isSaving} icon={<item.icon />}>
+            <Menu.Item key={item.key} onClick={item.onClick} disabled={props.isSaving || item.disabled} icon={<item.icon />}>
               {item.label}
             </Menu.Item>
           ))}

@@ -69,6 +69,7 @@ const renderToolbar = (visibility: Visibility, props: { memoName?: string; defau
         defaultVisibility={props.defaultVisibility}
         onAudioRecorderClick={vi.fn()}
         sourceMode={{ isSourceMode: false, onToggle: vi.fn() }}
+        viewMode={{ mode: "rich", canSplit: true, onChange: vi.fn() }}
         onInsertImages={vi.fn()}
       />
       <Audience />

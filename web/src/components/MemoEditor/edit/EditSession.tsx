@@ -28,12 +28,14 @@ import {
   useMemoInit,
   useMemoSave,
 } from "./hooks";
+import { useEditorViewMode } from "./hooks/useEditorViewMode";
+import { useElementWidthAtLeast } from "./hooks/useElementWidthAtLeast";
 import { useTagSuggestions } from "./hooks/useTagSuggestions";
 import { canChooseSpaceFor } from "./initialState";
 import { cacheService, errorService, transcriptionService } from "./services";
 import { useEditorContext, useEditorSelector } from "./state";
 import { EditorToolbar } from "./Toolbar";
-import type { EditorViewToggles, EditSessionProps } from "./types";
+import type { EditorViewModeControl, EditorViewToggles, EditSessionProps } from "./types";
 import type { LocalFile } from "./types/attachment";
 import type { EditorController, EditorPosition } from "./types/editorController";
 
@@ -107,8 +109,16 @@ export const EditSession: React.FC<EditSessionProps> = ({
 
   // Source mode only changes how the text is edited, so every composer offers it.
   const [editorMode, setEditorMode] = useSourceMode();
-  const isSourceMode = editorMode === "source";
-  const sourceMode = { isSourceMode, onToggle: () => setEditorMode(isSourceMode ? "rich" : "source") };
+  const {
+    mode: viewMode,
+    editorMode: viewEditorMode,
+    setMode: setViewMode,
+    resetToPersisted: resetViewMode,
+    togglePreview,
+  } = useEditorViewMode(editorMode, setEditorMode);
+  // In split the text is edited as source, so the ＋ menu's Markdown item reads as on.
+  const isSourceMode = viewMode === "source" || viewMode === "split";
+  const sourceMode = { isSourceMode, onToggle: () => setViewMode(isSourceMode ? "rich" : "source") };
 
   const { isInitialized } = useMemoInit({ editorRef, draftKey, autoFocus, mode: editorMode });
   const isComment = Boolean(parentMemoName || memo?.parent);
@@ -141,6 +151,25 @@ export const EditSession: React.FC<EditSessionProps> = ({
   const { discardDraft } = useAutoSave(draftKey, isInitialized, editDraftBase);
 
   const { containerRef: editorContainerRef, placeholderHeight, animateFocusMode } = useFocusMode(isFocusMode);
+  const canSplit = useElementWidthAtLeast(editorContainerRef, 720);
+  const viewModeControl: EditorViewModeControl = { mode: viewMode, canSplit, onChange: setViewMode };
+
+  useEffect(() => {
+    if (!canSplit && viewMode === "split") resetViewMode();
+  }, [canSplit, viewMode, resetViewMode]);
+
+  useEffect(() => {
+    const container = editorContainerRef.current;
+    if (!container) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey && (event.ctrlKey || event.metaKey) && event.code === "KeyP") {
+        event.preventDefault();
+        togglePreview();
+      }
+    };
+    container.addEventListener("keydown", onKeyDown, true);
+    return () => container.removeEventListener("keydown", onKeyDown, true);
+  }, [editorContainerRef, togglePreview]);
 
   // Live-sync the draft's createTime/updateTime to the calendar-derived prop.
   // Only applies in create mode; edit mode owns its own timestamps. Runs after
@@ -403,7 +432,8 @@ export const EditSession: React.FC<EditSessionProps> = ({
         <EditorContent
           ref={editorRef}
           placeholder={placeholder}
-          sourceMode={sourceMode}
+          viewMode={viewMode}
+          editorMode={viewEditorMode}
           onSubmit={handleSave}
           onSuggestTags={suggestTags}
           onFiles={handleEditorFiles}
@@ -448,6 +478,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
             onAudioRecorderClick={handleAudioRecorderClick}
             viewToggles={viewToggles}
             sourceMode={sourceMode}
+            viewMode={viewModeControl}
             onInsertImages={handleInsertImages}
             onDrawingClick={drawing.openNew}
           />

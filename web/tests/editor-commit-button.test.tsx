@@ -24,6 +24,7 @@ const Toolbar = ({ memoName, parentMemoName }: { memoName?: string; parentMemoNa
       parentMemoName={parentMemoName}
       onAudioRecorderClick={vi.fn()}
       sourceMode={{ isSourceMode: false, onToggle: vi.fn() }}
+      viewMode={{ mode: "rich", canSplit: true, onChange: vi.fn() }}
       onInsertImages={vi.fn()}
     />
   );

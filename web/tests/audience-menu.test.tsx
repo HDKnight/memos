@@ -199,6 +199,7 @@ it("removing a Members memo from its Space falls back to Private without discard
         onSave={vi.fn()}
         onAudioRecorderClick={vi.fn()}
         sourceMode={{ isSourceMode: false, onToggle: vi.fn() }}
+        viewMode={{ mode: "rich", canSplit: true, onChange: vi.fn() }}
         onInsertImages={vi.fn()}
       />
     );

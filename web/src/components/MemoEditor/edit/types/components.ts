@@ -102,6 +102,7 @@ export interface EditorToolbarProps {
   onAudioRecorderClick: () => void;
   viewToggles?: EditorViewToggles;
   sourceMode: EditorSourceModeToggle;
+  viewMode: EditorViewModeControl;
   onInsertImages: (files: File[]) => void;
   /** Opens the drawing sheet for a new drawing. */
   onDrawingClick?: () => void;
@@ -152,6 +153,8 @@ export interface InsertMenuProps {
   onAudioRecorderClick?: () => void;
   viewToggles?: EditorViewToggles;
   sourceMode: EditorSourceModeToggle;
+  /** Previewing: the actions that write into the text are unavailable. */
+  contentLocked?: boolean;
   onInsertImages: (files: File[]) => void;
   onDrawingClick?: () => void;
 }

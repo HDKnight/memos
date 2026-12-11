@@ -26,9 +26,10 @@ const viewToggles = {
 };
 
 const richMode = { isSourceMode: false, onToggle: vi.fn() };
+const viewMode = { mode: "rich" as const, canSplit: true, onChange: vi.fn() };
 
 /** `hosted` mirrors an editor whose presentation belongs to a host (the global composer). */
-const renderMenu = (onInsertImages = vi.fn(), isSaving = false, hosted = false, sourceMode = richMode) =>
+const renderMenu = (onInsertImages = vi.fn(), isSaving = false, hosted = false, sourceMode = richMode, contentLocked = false) =>
   render(
     <EditorProvider>
       <InsertMenu
@@ -38,6 +39,7 @@ const renderMenu = (onInsertImages = vi.fn(), isSaving = false, hosted = false, 
         onAudioRecorderClick={vi.fn()}
         viewToggles={hosted ? undefined : viewToggles}
         sourceMode={sourceMode}
+        contentLocked={contentLocked}
       />
     </EditorProvider>,
   );
@@ -120,6 +122,7 @@ describe("InsertMenu", () => {
           onAudioRecorderClick={vi.fn()}
           viewToggles={viewToggles}
           sourceMode={richMode}
+          viewMode={viewMode}
           onInsertImages={vi.fn()}
         />
       </EditorProvider>,
@@ -129,5 +132,22 @@ describe("InsertMenu", () => {
     expect(save).toHaveAttribute("aria-disabled", "true");
     expect(save).not.toHaveAttribute("tabindex", "-1");
     expect(save).toHaveAccessibleDescription("editor.validation.resolve-image-uploads");
+  });
+
+  test("locks the actions that write into the text while previewing", () => {
+    renderMenu(vi.fn(), false, false, richMode, true);
+    fireEvent.click(screen.getByRole("button", { name: "common.add" }));
+
+    expect(screen.getByRole("menuitem", { name: "editor.insert-menu.insert-image" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("menuitem", { name: "editor.insert-menu.add-attachment" })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  test("the toolbar carries the view mode switch", () => {
+    render(
+      <EditorProvider>
+        <EditorToolbar onSave={vi.fn()} onAudioRecorderClick={vi.fn()} sourceMode={richMode} viewMode={viewMode} onInsertImages={vi.fn()} />
+      </EditorProvider>,
+    );
+    expect(screen.getByRole("group", { name: "editor.view-mode.label" })).toBeInTheDocument();
   });
 });
