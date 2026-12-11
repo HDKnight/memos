@@ -170,6 +170,15 @@
     "exit-focus-mode": "Avsluta fokusläge",
     "focus-mode": "Fokusläge",
     "markdown-mode": "Markdown-läge",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Lägg till plats",
       "link-memo": "Länkmemo",

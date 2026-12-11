@@ -272,6 +272,15 @@
     "exit-focus-mode": "Fokus rejimindən çıx",
     "focus-mode": "Fokus rejimi",
     "markdown-mode": "Markdown rejimi",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "comment": "Şərh",
     "footnotes": "Qeydlər",
     "back-to-reference": "İstinada qayıt",

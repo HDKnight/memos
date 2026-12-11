@@ -170,6 +170,15 @@
     "exit-focus-mode": "집중 모드 종료",
     "focus-mode": "집중 모드",
     "markdown-mode": "Markdown 모드",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "no-changes-detected": "변경사항이 없습니다",
     "save": "저장",
     "saving": "저장 중…",

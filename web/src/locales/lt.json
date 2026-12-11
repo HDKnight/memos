@@ -208,6 +208,15 @@
     "exit-focus-mode": "Išeikite iš fokusavimo režimo",
     "focus-mode": "Fokusavimo režimas",
     "markdown-mode": "Markdown režimas",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Pridėti vietą",
       "link-memo": "Nuorodos atmintinė",

@@ -241,6 +241,15 @@
     "exit-focus-mode": "יציאה ממצב מיקוד",
     "focus-mode": "מצב מיקוד",
     "markdown-mode": "מצב Markdown",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "format": {
       "paragraph": "פסקה",
       "heading-1": "כותרת 1",

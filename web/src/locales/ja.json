@@ -170,6 +170,15 @@
     "exit-focus-mode": "フォーカスを終了",
     "focus-mode": "フォーカスモード",
     "markdown-mode": "Markdown モード",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "no-changes-detected": "変更はありません",
     "save": "保存",
     "saving": "保存しています…",

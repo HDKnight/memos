@@ -208,6 +208,15 @@
     "exit-focus-mode": "Poistu tarkennustilasta",
     "focus-mode": "Tarkennustila",
     "markdown-mode": "Markdown-tila",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Lisää sijainti",
       "link-memo": "Linkkimuistio",

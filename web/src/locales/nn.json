@@ -263,6 +263,15 @@
     "exit-focus-mode": "Gå ut av fokusmodus",
     "focus-mode": "Fokusmodus",
     "markdown-mode": "Markdown-modus",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "format": {
       "bold": "Feit skrift",
       "bullet-list": "Punktliste",

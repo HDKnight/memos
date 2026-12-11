@@ -170,6 +170,15 @@
     "exit-focus-mode": "Sair do Modo Foco",
     "focus-mode": "Modo Foco",
     "markdown-mode": "Modo Markdown",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "no-changes-detected": "Nenhuma alteração detectada",
     "save": "Salvar",
     "saving": "Salvando…",

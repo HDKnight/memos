@@ -249,6 +249,15 @@
     "exit-focus-mode": "退出專注模式",
     "focus-mode": "專注模式",
     "markdown-mode": "Markdown 模式",
+    "view-mode": {
+      "label": "檢視模式",
+      "live": "即時預覽",
+      "source": "原文",
+      "split": "分欄",
+      "preview": "預覽",
+      "split-too-narrow": "螢幕太窄，無法分欄",
+      "preview-empty": "暫無內容可預覽"
+    },
     "format": {
       "paragraph": "段落",
       "heading-1": "標題 1",

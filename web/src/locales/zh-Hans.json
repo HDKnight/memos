@@ -206,6 +206,15 @@
     "exit-focus-mode": "退出聚焦模式",
     "focus-mode": "聚焦模式",
     "markdown-mode": "Markdown 模式",
+    "view-mode": {
+      "label": "视图模式",
+      "live": "实时预览",
+      "source": "原文",
+      "split": "分栏",
+      "preview": "预览",
+      "split-too-narrow": "屏幕太窄，无法分栏",
+      "preview-empty": "暂无内容可预览"
+    },
     "format": {
       "paragraph": "正文",
       "heading-1": "一级标题",

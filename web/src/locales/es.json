@@ -170,6 +170,15 @@
     "exit-focus-mode": "Salir del modo enfoque",
     "focus-mode": "Modo enfoque",
     "markdown-mode": "Modo Markdown",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Agregar ubicación",
       "link-memo": "Nota de enlace",

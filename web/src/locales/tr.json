@@ -201,6 +201,15 @@
     "exit-focus-mode": "Odak modundan çık",
     "focus-mode": "Odak modu",
     "markdown-mode": "Markdown modu",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "comment": "Yorum yap",
     "footnotes": "Dipnotlar",
     "back-to-reference": "Metindeki yerine dön",

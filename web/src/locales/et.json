@@ -208,6 +208,15 @@
     "exit-focus-mode": "Välju teravustamisrežiimist",
     "focus-mode": "Fookusrežiim",
     "markdown-mode": "Markdown-režiim",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Lisa asukoht",
       "link-memo": "Lingi memo",

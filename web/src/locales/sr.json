@@ -208,6 +208,15 @@
     "exit-focus-mode": "Изађите из режима фокуса",
     "focus-mode": "Фоцус Моде",
     "markdown-mode": "Режим Markdown",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Додајте локацију",
       "link-memo": "Меморандум о вези",

@@ -170,6 +170,15 @@
     "exit-focus-mode": "Izhod iz načina osredotočanja",
     "focus-mode": "Način osredotočanja",
     "markdown-mode": "Način Markdown",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "insert-menu": {
       "add-location": "Dodajte lokacijo",
       "link-memo": "Beležka povezave",

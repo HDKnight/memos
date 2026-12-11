@@ -170,6 +170,15 @@
     "exit-focus-mode": "خروج از حالت تمرکز",
     "focus-mode": "حالت تمرکز",
     "markdown-mode": "حالت Markdown",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "no-changes-detected": "تغییری شناسایی نشد",
     "save": "ذخیره",
     "saving": "در حال ذخیره…",

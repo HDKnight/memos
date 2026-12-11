@@ -170,6 +170,15 @@
     "exit-focus-mode": "फोकस मोड सोडा",
     "focus-mode": "फोकस मोड",
     "markdown-mode": "Markdown मोड",
+    "view-mode": {
+      "label": "View mode",
+      "live": "Live preview",
+      "source": "Source",
+      "split": "Split view",
+      "preview": "Preview",
+      "split-too-narrow": "Too narrow for split view",
+      "preview-empty": "Nothing to preview"
+    },
     "no-changes-detected": "कोणतेही बदल आढळले नाहीत",
     "save": "जतन",
     "saving": "जतन करत आहे…",
