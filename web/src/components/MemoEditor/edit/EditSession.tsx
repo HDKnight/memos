@@ -12,7 +12,7 @@ import { useTranslate } from "@/utils/i18n";
 
 import { AudioRecorderPanel, EditorContent, EditorMetadata, FocusModeExitButton, FocusModeOverlay, TimestampPopover } from "./components";
 import { EditorSuggestions } from "./components/EditorSuggestions";
-import { FOCUS_MODE_STYLES } from "./constants";
+import { focusFrameClassName } from "./constants";
 import type { EditorFileOrigin } from "./extensions";
 import {
   editDraftBaseOf,
@@ -38,6 +38,9 @@ import { EditorToolbar } from "./Toolbar";
 import type { EditorViewModeControl, EditorViewToggles, EditSessionProps } from "./types";
 import type { LocalFile } from "./types/attachment";
 import type { EditorController, EditorPosition } from "./types/editorController";
+
+/** The narrowest composer that fits source and preview side by side; the inline composer is about 640px wide. */
+const SPLIT_MIN_WIDTH = 560;
 
 /**
  * An editing session over the draft store MemoEditor provides: the editor with the
@@ -152,7 +155,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
   const { discardDraft } = useAutoSave(draftKey, isInitialized, editDraftBase);
 
   const { containerRef: editorContainerRef, placeholderHeight, animateFocusMode } = useFocusMode(isFocusMode);
-  const canSplit = useElementWidthAtLeast(editorContainerRef, 720);
+  const canSplit = useElementWidthAtLeast(editorContainerRef, SPLIT_MIN_WIDTH);
   const viewModeControl: EditorViewModeControl = { mode: viewMode, canSplit, onChange: setViewMode };
 
   useEffect(() => {
@@ -396,7 +399,7 @@ export const EditSession: React.FC<EditSessionProps> = ({
           // focus mode always brings its own. The bottom is 16px like the sides: the toolbar's
           // hard edge needs more room than the text's soft top.
           (!frameless || isFocusMode) && "relative bg-mu-surface px-4 pt-3 pb-4 rounded-mu-lg border border-mu-line/70",
-          isFocusMode && cn(FOCUS_MODE_STYLES.container.base, FOCUS_MODE_STYLES.container.spacing),
+          isFocusMode && focusFrameClassName(viewMode),
           !isFocusMode && className,
         )}
       >
