@@ -451,9 +451,6 @@ func ValidateMemoFolderUpdate(update *UpdateMemo, currentSpaceID *int32, creator
 	if update.FolderID == nil {
 		return nil
 	}
-	if update.ClearFolder {
-		return errors.New("memo update cannot set and clear a folder")
-	}
 	resultSpaceID := currentSpaceID
 	if update.ClearSpace {
 		resultSpaceID = nil

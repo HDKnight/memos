@@ -108,6 +108,9 @@ func (s *Store) ApplyMemoMutation(ctx context.Context, mutation *MemoMutation) e
 		mutation.MemoCreatorID = create.CreatorID
 		mutation.ExpectedMemoContent = create.Content
 	}
+	if update := mutation.MemoUpdate; update != nil && update.ClearFolder && update.FolderID != nil {
+		return errors.New("memo update cannot set and clear a folder")
+	}
 	policy := mutation.WritePolicy()
 	if err := validateMemoWritePolicy(policy); err != nil {
 		return err

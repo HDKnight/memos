@@ -130,6 +130,54 @@ func TestMemoFolderUpdate(t *testing.T) {
 		require.Nil(t, withdrawn.SpaceID)
 		require.Equal(t, personalA.ID, *withdrawn.FolderID)
 	})
+
+	t.Run("trusted space change clears folder", func(t *testing.T) {
+		memo, err := ts.CreateMemo(ctx, &store.Memo{UID: "memo-folder-update-trusted", CreatorID: owner.ID, Content: "x", Visibility: store.Private, SpaceID: &space.ID, FolderID: &spaceFolder.ID})
+		require.NoError(t, err)
+
+		require.NoError(t, ts.UpdateMemo(ctx, &store.UpdateMemo{ID: memo.ID, SpaceID: &space.ID}))
+		require.Equal(t, spaceFolder.ID, *getMemoForFolderTest(ctx, t, ts, memo.ID).FolderID)
+		require.NoError(t, ts.UpdateMemo(ctx, &store.UpdateMemo{ID: memo.ID, SpaceID: &otherSpace.ID}))
+		moved := getMemoForFolderTest(ctx, t, ts, memo.ID)
+		require.Equal(t, otherSpace.ID, *moved.SpaceID)
+		require.Nil(t, moved.FolderID)
+	})
+
+	t.Run("personal memo moved into a space", func(t *testing.T) {
+		memo, err := ts.CreateMemo(ctx, &store.Memo{UID: "memo-folder-update-into-space", CreatorID: owner.ID, Content: "x", Visibility: store.Private, FolderID: &personalA.ID})
+		require.NoError(t, err)
+
+		require.NoError(t, ts.UpdateMemo(ctx, &store.UpdateMemo{ID: memo.ID, ClearSpace: true, Policy: policy}))
+		require.Equal(t, personalA.ID, *getMemoForFolderTest(ctx, t, ts, memo.ID).FolderID, "staying outside any space keeps the folder")
+		require.NoError(t, ts.UpdateMemo(ctx, &store.UpdateMemo{ID: memo.ID, SpaceID: &space.ID, Policy: policy}))
+		moved := getMemoForFolderTest(ctx, t, ts, memo.ID)
+		require.Equal(t, space.ID, *moved.SpaceID)
+		require.Nil(t, moved.FolderID)
+	})
+
+	t.Run("mutation without policy", func(t *testing.T) {
+		memo, err := ts.CreateMemo(ctx, &store.Memo{UID: "memo-folder-update-mutation", CreatorID: owner.ID, Content: "x", Visibility: store.Private})
+		require.NoError(t, err)
+		mutate := func(update *store.UpdateMemo) error {
+			update.ID = memo.ID
+			return ts.ApplyMemoMutation(ctx, &store.MemoMutation{
+				MemoID:              memo.ID,
+				MemoCreatorID:       owner.ID,
+				ExpectedMemoContent: memo.Content,
+				MemoUpdate:          update,
+			})
+		}
+
+		require.NoError(t, mutate(&store.UpdateMemo{FolderID: &personalB.ID}))
+		require.Equal(t, personalB.ID, *getMemoForFolderTest(ctx, t, ts, memo.ID).FolderID)
+		require.ErrorIs(t, mutate(&store.UpdateMemo{FolderID: &spaceFolder.ID}), store.ErrMemoFolderInvalid)
+		require.Error(t, mutate(&store.UpdateMemo{FolderID: &personalA.ID, ClearFolder: true}))
+		require.Equal(t, personalB.ID, *getMemoForFolderTest(ctx, t, ts, memo.ID).FolderID)
+		require.NoError(t, mutate(&store.UpdateMemo{SpaceID: &space.ID, FolderID: &spaceFolder.ID}))
+		moved := getMemoForFolderTest(ctx, t, ts, memo.ID)
+		require.Equal(t, space.ID, *moved.SpaceID)
+		require.Equal(t, spaceFolder.ID, *moved.FolderID)
+	})
 }
 
 func TestMemoFolderCascade(t *testing.T) {
