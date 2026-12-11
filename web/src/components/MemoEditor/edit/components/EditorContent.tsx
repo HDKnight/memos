@@ -38,6 +38,12 @@ export const EditorContent = forwardRef<EditorController, EditorContentProps>(
     const isSplit = viewMode === "split";
     const isPreview = viewMode === "preview";
     const [splitContent, setSplitContent] = useState(content);
+    // Entering split shows the draft as it is now; only typing inside split is debounced.
+    const [wasSplit, setWasSplit] = useState(isSplit);
+    if (wasSplit !== isSplit) {
+      setWasSplit(isSplit);
+      if (isSplit) setSplitContent(content);
+    }
     useEffect(() => {
       if (!isSplit) return;
       const timer = setTimeout(() => setSplitContent(content), SPLIT_PREVIEW_DELAY_MS);
@@ -85,7 +91,7 @@ export const EditorContent = forwardRef<EditorController, EditorContentProps>(
             {previewContent.trim() ? (
               <MemoContentView content={previewContent} attachments={attachments} />
             ) : (
-              <p className="text-sm text-mu-text-secondary">{t("editor.view-mode.preview-empty")}</p>
+              <p className="mu-body text-mu-text-secondary">{t("editor.view-mode.preview-empty")}</p>
             )}
           </div>
         )}

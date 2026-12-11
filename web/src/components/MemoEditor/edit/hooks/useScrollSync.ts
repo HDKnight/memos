@@ -16,15 +16,17 @@ export const useScrollSync = (getA: () => HTMLElement | null, getB: () => HTMLEl
     const a = getA();
     const b = getB();
     if (!a || !b) return;
-    // The pane being written to fires its own scroll event; skip it so the two do not echo.
+    // A pane that is moved fires its own scroll event; skip it so the two do not echo.
+    // A write that leaves the pane where it was fires nothing, so it must not arm the skip.
     let echo: HTMLElement | null = null;
     const follow = (from: HTMLElement, to: HTMLElement) => () => {
       if (echo === from) {
         echo = null;
         return;
       }
-      echo = to;
+      const before = to.scrollTop;
       syncScrollPosition(from, to);
+      if (to.scrollTop !== before) echo = to;
     };
     const onA = follow(a, b);
     const onB = follow(b, a);

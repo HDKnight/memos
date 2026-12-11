@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, test, vi } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { EditorContent } from "@/components/MemoEditor/edit/components/EditorContent";
-import { createInitialState, EditorProvider } from "@/components/MemoEditor/edit/state";
+import { createInitialState, EditorProvider, useEditorContext } from "@/components/MemoEditor/edit/state";
 import type { EditorViewMode } from "@/components/MemoEditor/edit/types";
 
 vi.mock("@/utils/i18n", async (importOriginal) => ({
@@ -24,6 +24,35 @@ const renderContent = (viewMode: EditorViewMode, content = "# Hello") => {
     </EditorProvider>,
   );
 };
+
+let editor: ReturnType<typeof useEditorContext>;
+
+function Harness({ viewMode }: { viewMode: EditorViewMode }) {
+  editor = useEditorContext();
+  return <EditorContent viewMode={viewMode} editorMode={viewMode === "rich" ? "rich" : "source"} onSubmit={vi.fn()} onFiles={vi.fn()} />;
+}
+
+const renderHarness = (viewMode: EditorViewMode, content = "") => {
+  const state = createInitialState();
+  state.content = content;
+  const result = render(
+    <EditorProvider initialEditorState={state}>
+      <Harness viewMode={viewMode} />
+    </EditorProvider>,
+  );
+  const switchTo = (mode: EditorViewMode) =>
+    result.rerender(
+      <EditorProvider initialEditorState={state}>
+        <Harness viewMode={mode} />
+      </EditorProvider>,
+    );
+  const type = (text: string) => act(() => editor.dispatch(editor.actions.updateContent(text)));
+  return { switchTo, type };
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("EditorContent view modes", () => {
   test.each(["rich", "source"] as const)("%s shows only the editor", (mode) => {
@@ -50,5 +79,23 @@ describe("EditorContent view modes", () => {
     renderContent("preview", "  ");
     expect(screen.getByText("editor.view-mode.preview-empty")).toBeInTheDocument();
     expect(screen.queryByTestId("preview")).toBeNull();
+  });
+
+  test("entering split shows the current draft at once", () => {
+    vi.useFakeTimers();
+    const { switchTo, type } = renderHarness("rich");
+    type("Written in rich mode");
+    switchTo("split");
+    expect(screen.getByTestId("preview")).toHaveTextContent("Written in rich mode");
+  });
+
+  test("typing in split refreshes the preview after 150ms", () => {
+    vi.useFakeTimers();
+    const { type } = renderHarness("split", "first");
+    type("second");
+    act(() => vi.advanceTimersByTime(149));
+    expect(screen.getByTestId("preview")).toHaveTextContent("first");
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByTestId("preview")).toHaveTextContent("second");
   });
 });
