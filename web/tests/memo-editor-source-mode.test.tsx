@@ -51,6 +51,8 @@ vi.mock("@/contexts/NewMemoContext", () => ({ useNewMemo: () => ({ markNewMemo: 
 vi.mock("@/hooks/useSpaceQueries", () => ({ useSpaces: () => ({ data: [] }) }));
 vi.mock("@/contexts/SpaceContext", () => ({ useSpaceContext: () => ({ selectedSpaceName: undefined }) }));
 vi.mock("@/connect", () => ({ attachmentServiceClient: {}, memoServiceClient: {}, userServiceClient: {} }));
+// Preview's memo view navigates through the app's router and filters; these tests only switch into it.
+vi.mock("@/components/MemoEditor/view/MemoContentView", () => ({ MemoContentView: () => null }));
 vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
 vi.stubGlobal(
   "ResizeObserver",
@@ -153,6 +155,23 @@ describe("MemoEditor source mode", () => {
     // Rich mode shows no Markdown string, so the source text after a third switch is the round trip's result.
     toggleSourceMode();
     expect(sourceLines(container)).toBe(markdown);
+  });
+
+  it("toggles preview with Ctrl+Alt+P but not with AltGr, a held key or while composing", () => {
+    const { container } = mount();
+    const content = container.querySelector(".memo-editor-content")!;
+    const viewButton = (mode: string) => screen.queryByRole("button", { name: `editor.view-mode.label: editor.view-mode.${mode}` });
+    const press = (init: KeyboardEventInit) => fireEvent.keyDown(content, { code: "KeyP", key: "p", ctrlKey: true, altKey: true, ...init });
+
+    press({ modifierAltGraph: true } as KeyboardEventInit);
+    press({ repeat: true });
+    press({ isComposing: true });
+    expect(viewButton("live")).toBeInTheDocument();
+
+    press({});
+    expect(viewButton("preview")).toBeInTheDocument();
+    press({});
+    expect(viewButton("live")).toBeInTheDocument();
   });
 
   it.each(["rich", "source"])("offers the checklist suggestion in %s mode and applies it there", async (mode) => {

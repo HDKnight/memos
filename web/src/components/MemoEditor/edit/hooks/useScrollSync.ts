@@ -32,6 +32,8 @@ export const useScrollSync = (getA: () => HTMLElement | null, getB: () => HTMLEl
     const onB = follow(b, a);
     a.addEventListener("scroll", onA, { passive: true });
     b.addEventListener("scroll", onB, { passive: true });
+    // Start aligned: the second pane opens where the first already is.
+    onA();
     return () => {
       a.removeEventListener("scroll", onA);
       b.removeEventListener("scroll", onB);

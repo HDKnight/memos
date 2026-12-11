@@ -17,3 +17,8 @@ export function isApplePlatform(): boolean {
 export function primaryModifierGlyph(): string {
   return isApplePlatform() ? "⌘" : "Ctrl";
 }
+
+/** Display glyph for Alt: ⌥ (Option) on Apple platforms, Alt elsewhere. */
+export function altModifierGlyph(): string {
+  return isApplePlatform() ? "⌥" : "Alt";
+}

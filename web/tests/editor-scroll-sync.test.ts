@@ -48,6 +48,22 @@ describe("useScrollSync", () => {
     expect(a.scrollTop).toBe(500);
   });
 
+  test("lines the second pane up with the first as soon as it is enabled", () => {
+    const a = box(1100, 100, 500);
+    const b = box(2100, 100);
+    renderHook(() =>
+      useScrollSync(
+        () => a,
+        () => b,
+        true,
+      ),
+    );
+    expect(b.scrollTop).toBe(1000);
+    // The alignment's own scroll event must not move the first pane back.
+    b.dispatchEvent(new Event("scroll"));
+    expect(a.scrollTop).toBe(500);
+  });
+
   test("ignores the scroll event its own write causes", () => {
     const a = box(1100, 100);
     const b = box(2100, 100);

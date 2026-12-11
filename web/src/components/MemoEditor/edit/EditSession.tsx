@@ -112,17 +112,6 @@ export const EditSession: React.FC<EditSessionProps> = ({
 
   // Source mode only changes how the text is edited, so every composer offers it.
   const [editorMode, setEditorMode] = useSourceMode();
-  const {
-    mode: viewMode,
-    editorMode: viewEditorMode,
-    setMode: setViewMode,
-    resetToPersisted: resetViewMode,
-    togglePreview,
-  } = useEditorViewMode(editorMode, setEditorMode);
-  // The ＋ menu's Markdown item follows how the text is edited: on in split, and in
-  // preview it keeps the mode preview was entered from.
-  const isSourceMode = viewEditorMode === "source";
-  const sourceMode = { isSourceMode, onToggle: () => setViewMode(isSourceMode ? "rich" : "source") };
 
   const { isInitialized } = useMemoInit({ editorRef, draftKey, autoFocus, mode: editorMode });
   const isComment = Boolean(parentMemoName || memo?.parent);
@@ -156,6 +145,17 @@ export const EditSession: React.FC<EditSessionProps> = ({
 
   const { containerRef: editorContainerRef, placeholderHeight, animateFocusMode } = useFocusMode(isFocusMode);
   const canSplit = useElementWidthAtLeast(editorContainerRef, SPLIT_MIN_WIDTH);
+  const {
+    mode: viewMode,
+    editorMode: viewEditorMode,
+    setMode: setViewMode,
+    resetToPersisted: resetViewMode,
+    togglePreview,
+  } = useEditorViewMode(editorMode, setEditorMode, canSplit);
+  // The ＋ menu's Markdown item follows how the text is edited: on in split, and in
+  // preview it keeps the mode preview was entered from.
+  const isSourceMode = viewEditorMode === "source";
+  const sourceMode = { isSourceMode, onToggle: () => setViewMode(isSourceMode ? "rich" : "source") };
   const viewModeControl: EditorViewModeControl = { mode: viewMode, canSplit, onChange: setViewMode };
 
   useEffect(() => {
@@ -166,7 +166,8 @@ export const EditSession: React.FC<EditSessionProps> = ({
     const container = editorContainerRef.current;
     if (!container) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.repeat || event.isComposing) return;
+      // AltGr reports Ctrl+Alt on Windows layouts that type a character with AltGr+P.
+      if (event.repeat || event.isComposing || event.getModifierState("AltGraph")) return;
       if (event.altKey && (event.ctrlKey || event.metaKey) && event.code === "KeyP") {
         event.preventDefault();
         togglePreview();
